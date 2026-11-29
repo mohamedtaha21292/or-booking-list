@@ -161,8 +161,27 @@
     var n = unsent();
     var npost = state.entries.filter(function (e) { return stOf(e) === 'postponed' && roomOf(e.room); }).length;
     var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
-    var hs = statusRow(tdAll); hs.className += ' hstrip';
-    app.appendChild(top('الغرف', hs, null, 'door'));
+    app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
+    var tc = stCounts(tdAll), tiles = h('div', { class: 'tiles' }), curT = null;
+    function drawTiles() {
+      tiles.innerHTML = '';
+      ST_KEYS.forEach(function (k) {
+        tiles.appendChild(h('button', { class: 'tile' + (curT === k ? ' on' : ''), style: 'background:' + ST[k].bg + ';color:' + ST[k].c + (curT === k ? ';border-color:' + ST[k].c : ''), onclick: function () { curT = curT === k ? null : k; drawTiles(); showT(); } },
+          h('span', { class: 'tl' }, svg(SI[k], 17), ST[k].l), h('span', { class: 'tn' }, String(tc[k]))));
+      });
+    }
+    function showT() {
+      res.innerHTML = '';
+      if (!curT) { rest.style.display = ''; return; }
+      rest.style.display = 'none';
+      var l = tdAll.filter(function (e) { return stOf(e) === curT; }).sort(sortE);
+      res.appendChild(h('div', { class: 'daylabel' }, ST[curT].l + ' اليوم · ' + l.length));
+      if (!l.length) res.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات'));
+      l.forEach(function (e) { res.appendChild(entryRow(roomOf(e.room), e, true)); });
+    }
+    app.appendChild(h('div', { class: 'statcard' }, h('div', { class: 'sth' }, 'الحالات دلوقتي', h('small', null, dayName(todayStr()) + ' ' + dmy(todayStr()))), tiles));
+    var res = h('div'), rest = h('div');
+    drawTiles();
     app.appendChild(h('button', { class: 'btn sumbtn', onclick: function () { go('#/summary'); } },
       h('span', { class: 'st' }, svg('image', 24), 'ملخص اليوم للواتساب'),
       h('span', { class: 'n' + (n ? '' : ' zero') }, n ? n + ' جديد' : '0')));
@@ -170,12 +189,11 @@
       h('span', { class: 'st' }, svg('clock', 24), 'المؤجلات'),
       h('span', { class: 'n' + (npost ? '' : ' zero') }, String(npost))));
     var g = h('div', { class: 'grid' });
-    var res = h('div');
-    var rest = h('div');
     app.appendChild(searchBox(function (q) {
       q = q.trim(); res.innerHTML = '';
       rest.style.display = q ? 'none' : '';
-      if (!q) return;
+      if (!q) { curT = null; drawTiles(); return; }
+      curT = null; drawTiles();
       var found = state.entries.filter(function (e) { return matches(e, q) && roomOf(e.room); }).sort(sortE).reverse();
       if (!found.length) res.appendChild(h('div', { class: 'empty' }, 'لا توجد نتائج'));
       found.forEach(function (e) { res.appendChild(entryRow(roomOf(e.room), e, true)); });

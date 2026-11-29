@@ -117,7 +117,11 @@
         h('span', null, 'سجل العمليات'),
         h('button', { class: 'wbtn', onclick: function () { sessionStorage.setItem('or-in', '1'); go('#/rooms'); } }, 'دخول')),
       h('div', { class: 'wnote' }, 'بياناتك محفوظة على جهازك فقط — بدون حسابات.'),
-      h('div', { class: 'wfoot' }, h('small', null, 'H.N. Endoscopy'), h('div', null, h('small', null, 'DESIGNED BY'), h('b', null, 'Mr. Mohamed Taha'), h('em', null, 'Nursing supervisor. Mr.Emad Eldin')))));
+      h('div', { class: 'wsig' },
+        h('small', { class: 'wl' }, 'DESIGNED BY'),
+        h('div', { class: 'wcols' },
+          h('div', { class: 'wcol' }, h('b', null, 'Nursing supervisor.'), h('b', null, 'Mr.Emad Eldin')),
+          h('div', { class: 'wcol' }, h('b', null, 'Mr. Mohamed Taha'), h('b', null, 'H.N. Endoscopy'))))));
   }
 
   function roomForm(room) {

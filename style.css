@@ -175,3 +175,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .welcome .wfoot div { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 6px; }
 .welcome .wfoot div small { margin: 0; line-height: 1.4; }
 .welcome .wfoot div b, .welcome .wfoot div em { margin: 0; font-size: 15px; line-height: 1.5; text-align: right; width: 100%; }
+
+.wsig { background:#1d3d3d; color:#fff; border-radius:20px; padding:16px 12px 18px; direction:ltr; }
+.wsig .wl { display:block; text-align:center; letter-spacing:2px; font-size:12px; opacity:.8; margin-bottom:12px; }
+.wsig .wcols { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+.wsig .wcol { display:flex; flex-direction:column; align-items:center; gap:6px; padding:0 4px; }
+.wsig .wcol + .wcol { border-left:1px solid rgba(255,255,255,.18); }
+.wsig .wcol b { font-family:Roboto, Arial, sans-serif; font-weight:700; font-size:14px; line-height:1.5; white-space:nowrap; text-align:center; }

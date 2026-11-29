@@ -137,3 +137,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bigtile .bn { font-size: 46px; font-weight: 700; line-height: 1; grid-row: 1 / 3; grid-column: 2; }
 .bigtile .bs { font-size: 13px; font-weight: 400; grid-column: 1; }
 .entry .sts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.mrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.mtile { border: 0; border-radius: 18px; padding: 10px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 700; box-shadow: 0 2px 10px rgba(12,74,82,.08); position: relative; }
+.mtile .mn { font-size: 30px; line-height: 1.1; }
+.mtile .mt { font-size: 14px; white-space: nowrap; }
+.mtile.new::after { content: ''; position: absolute; top: 8px; left: 8px; width: 10px; height: 10px; border-radius: 50%; background: #d93f32; }

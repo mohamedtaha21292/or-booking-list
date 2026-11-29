@@ -163,17 +163,15 @@
     var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
     app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
     var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room); }).length;
-    app.appendChild(h('button', { class: 'bigtile', style: 'background:' + ST.booked.bg + ';color:' + ST.booked.c, onclick: function () { go('#/pending'); } },
-      h('span', { class: 'bl' }, svg('cal', 26), 'حجز'),
-      h('span', { class: 'bn' }, String(npend)),
-      h('span', { class: 'bs' }, npend ? 'دوس عشان تأكد اللي حصل' : 'مفيش عمليات في الانتظار')));
+    function mt(cls, style, icon, label, count, onclick) {
+      return h('button', { class: 'mtile ' + cls, style: style, onclick: onclick },
+        h('span', { class: 'ml' }, svg(icon, 22)), h('span', { class: 'mn' }, String(count)), h('span', { class: 'mt' }, label));
+    }
+    app.appendChild(h('div', { class: 'mrow' },
+      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'حجز', npend, function () { go('#/pending'); }),
+      mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
+      mt(n ? 'new' : '', 'background:#d7ecea;color:#0f5a63', 'image', 'ملخص', n, function () { go('#/summary'); })));
     var res = h('div'), rest = h('div');
-    app.appendChild(h('button', { class: 'btn sumbtn', onclick: function () { go('#/summary'); } },
-      h('span', { class: 'st' }, svg('image', 24), 'ملخص اليوم للواتساب'),
-      h('span', { class: 'n' + (n ? '' : ' zero') }, n ? n + ' جديد' : '0')));
-    app.appendChild(h('button', { class: 'btn pbtn', onclick: function () { go('#/postponed'); } },
-      h('span', { class: 'st' }, svg('clock', 24), 'المؤجلات'),
-      h('span', { class: 'n' + (npost ? '' : ' zero') }, String(npost))));
     var g = h('div', { class: 'grid' });
     app.appendChild(searchBox(function (q) {
       q = q.trim(); res.innerHTML = '';

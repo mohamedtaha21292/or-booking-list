@@ -289,6 +289,7 @@
   function delIcon(e) { return h('button', { class: 'delx', 'aria-label': 'حذف', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 18)); }
   function whyEl(e) { var k = stOf(e); return (e.why && (k === 'cancelled' || k === 'postponed')) ? h('span', { class: 'why', style: 'color:' + ST[k].c }, 'السبب: ' + e.why) : null; }
   function listData(st) {
+    if (st === 'today') { var tdy = todayStr(), dd = dayData(tdy), tt = dd.reduce(function (n, g) { return n + g.list.length; }, 0); return { data: dd, total: tt, title: 'ليسته العمليات يوم ' + dayName(tdy), sub: 'الموافق ' + dmy(tdy) }; }
     var l = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE), out = [], m = {};
     l.forEach(function (e) { if (!m[e.date]) { m[e.date] = { room: { name: dayName(e.date) + ' ' + dmy(e.date) }, small: 'التاريخ', byDate: true, list: [] }; out.push(m[e.date]); } m[e.date].list.push(e); });
     return { data: out, total: l.length, title: st === 'cancelled' ? 'العمليات الملغية' : st === 'done' ? 'العمليات التي تمت' : 'العمليات المؤجلة', sub: l.length ? (l[0].date === l[l.length - 1].date ? dmy(l[0].date) : 'من ' + dmy(l[0].date) + ' إلى ' + dmy(l[l.length - 1].date)) : '' };
@@ -297,7 +298,7 @@
     var L = listData(st);
     if (!L.total) { toast('مفيش حالات'); return; }
     sheet(function (sh, close) {
-      sh.appendChild(h('h2', null, L.title));
+      sh.appendChild(h('h2', null, st === 'today' ? 'ليسته اليوم' : L.title));
       var holder = h('div', null, h('div', { class: 'empty' }, 'جاري التجهيز...'));
       sh.appendChild(holder);
       var go3 = function () { drawSummary(null, function (canvases, data, total) {
@@ -307,7 +308,7 @@
         holder.appendChild(h('button', { class: 'btn green', onclick: function () {
           var files = [], n = 0;
           canvases.forEach(function (cv, i) { cv.toBlob(function (b) {
-            files[i] = new File([b], 'OR-' + st + (canvases.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' });
+            files[i] = new File([b], 'OR-' + (st === 'today' ? 'list-' + todayStr() : st) + (canvases.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' });
             if (++n === canvases.length) {
               if (navigator.canShare && navigator.canShare({ files: files })) navigator.share({ files: files }).catch(function () {});
               else { files.forEach(function (f) { var a2 = h('a', { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a2); a2.click(); a2.remove(); }); toast('تم حفظ الصور، ابعتها من الواتس'); }
@@ -396,6 +397,7 @@
   function upcomingPage() { pendingPage(true); }
   function pendingPage(future) {
     app.appendChild(top(future ? 'حجز مسبق' : 'ليسته اليوم', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
+    if (!future) app.appendChild(shareBtns('today'));
     var td = todayStr();
     var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? e.date > td : e.date <= td) && (stOf(e) === 'booked' || (!future && e.date === td) || touched[e.id]); }).sort(sortE);
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }

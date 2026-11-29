@@ -164,6 +164,7 @@
     var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
     app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
     var td0 = todayStr();
+    var ncan = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).length;
     var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date <= td0; }).length;
     var nfut = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date > td0; }).length;
     function mt(cls, style, icon, label, count, onclick) {
@@ -171,10 +172,11 @@
         h('span', { class: 'ml' }, svg(icon, 22)), h('span', { class: 'mn' }, String(count)), h('span', { class: 'mt' }, label));
     }
     app.appendChild(h('div', { class: 'mrow' },
-      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'حجز', npend, function () { go('#/pending'); }),
-      mt(nfut ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'قادمة', nfut, function () { go('#/upcoming'); }),
+      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'الليسته اليوميه', npend, function () { go('#/pending'); }),
+      mt(nfut ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'حجز مسبق', nfut, function () { go('#/upcoming'); }),
       mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
-      mt(n ? 'new' : '', 'background:#d7ecea;color:#0f5a63', 'image', 'ملخص', n, function () { go('#/summary'); })));
+      mt('', 'background:' + ST.cancelled.bg + ';color:' + ST.cancelled.c, 'x', 'الملغية', ncan, function () { go('#/cancelled'); })));
+    app.appendChild(h('button', { class: 'btn green sumbtn', onclick: function () { go('#/summary'); } }, svg('send', 22), 'ابعت الملخص على الواتساب', n ? h('span', { class: 'sbadge' }, String(n)) : null));
     var res = h('div'), rest = h('div');
     var g = h('div', { class: 'grid' });
     app.appendChild(searchBox(function (q) {
@@ -232,7 +234,9 @@
       var tm = h('input', { type: 'time', value: entry ? entry.time : nowTime() });
       var curSt = entry ? stOf(entry) : 'booked';
       var stRow = h('div', { class: 'stchips' });
-      function drawSt() { stRow.innerHTML = ''; (entry ? ST_KEYS : ['booked', 'postponed']).forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
+      var why = h('input', { value: entry && entry.why || '', placeholder: 'السبب (اختياري)', maxlength: 120 });
+      var whyBox = h('div', null, h('label', null, 'السبب'), why);
+      function drawSt() { whyBox.style.display = (curSt === 'cancelled' || curSt === 'postponed') ? '' : 'none'; stRow.innerHTML = ''; (entry ? ST_KEYS : ['booked', 'postponed']).forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
@@ -240,12 +244,13 @@
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت'), tm));
       sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
+      sh.appendChild(whyBox);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value || !tm.value) { toast('حدد التاريخ والوقت'); return; }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         lines.forEach(function (line, i) {
-          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: tm.value, status: curSt };
+          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: tm.value, status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
           if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.cs = ''; entry.sent = false; }
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });
@@ -259,11 +264,75 @@
     });
   }
 
+  function setStatus(e, s, after) {
+    if (s === 'cancelled' || s === 'postponed') {
+      sheet(function (sh, close) {
+        var inp = h('input', { value: e.why || '', placeholder: 'السبب (اختياري)', maxlength: 120 });
+        sh.appendChild(h('h2', null, (s === 'cancelled' ? 'سبب الإلغاء' : 'سبب التأجيل') + ' · ' + e.op));
+        sh.appendChild(inp);
+        function fin(why) { e.status = s; e.why = why; e.sent = false; save(); close(); after(); toast(ST[s].l); }
+        sh.appendChild(h('button', { class: 'btn', style: 'background:' + ST[s].c, onclick: function () { fin(inp.value.trim()); } }, 'حفظ'));
+        sh.appendChild(h('button', { class: 'btn light', onclick: function () { fin(''); } }, 'بدون سبب'));
+        inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') fin(inp.value.trim()); });
+        setTimeout(function () { inp.focus(); }, 80);
+      });
+    } else { e.status = s; e.why = ''; e.sent = false; save(); after(); toast(ST[s].l); }
+  }
+  function whyEl(e) { var k = stOf(e); return (e.why && (k === 'cancelled' || k === 'postponed')) ? h('span', { class: 'why', style: 'color:' + ST[k].c }, 'السبب: ' + e.why) : null; }
+  function listData(st) {
+    var l = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE), out = [], m = {};
+    l.forEach(function (e) { if (!m[e.date]) { m[e.date] = { room: { name: dayName(e.date) + ' ' + dmy(e.date) }, small: 'التاريخ', byDate: true, list: [] }; out.push(m[e.date]); } m[e.date].list.push(e); });
+    return { data: out, total: l.length, title: st === 'cancelled' ? 'العمليات الملغية' : 'العمليات المؤجلة', sub: l.length ? (l[0].date === l[l.length - 1].date ? dmy(l[0].date) : 'من ' + dmy(l[0].date) + ' إلى ' + dmy(l[l.length - 1].date)) : '' };
+  }
+  function listShare(st) {
+    var L = listData(st);
+    if (!L.total) { toast('مفيش حالات'); return; }
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, L.title));
+      var holder = h('div', null, h('div', { class: 'empty' }, 'جاري التجهيز...'));
+      sh.appendChild(holder);
+      var go3 = function () { drawSummary(null, function (canvases, data, total) {
+        holder.innerHTML = '';
+        canvases.forEach(function (cv) { var img = h('img', { class: 'preview', alt: L.title }); img.src = cv.toDataURL('image/png'); holder.appendChild(img); });
+        var txt = summaryText(null, data, total, L);
+        holder.appendChild(h('button', { class: 'btn green', onclick: function () {
+          var files = [], n = 0;
+          canvases.forEach(function (cv, i) { cv.toBlob(function (b) {
+            files[i] = new File([b], 'OR-' + st + (canvases.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' });
+            if (++n === canvases.length) {
+              if (navigator.canShare && navigator.canShare({ files: files })) navigator.share({ files: files }).catch(function () {});
+              else { files.forEach(function (f) { var a2 = h('a', { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a2); a2.click(); a2.remove(); }); toast('تم حفظ الصور، ابعتها من الواتس'); }
+            }
+          }, 'image/png'); });
+        } }, svg('send', 22), 'إرسال الصورة واتساب'));
+        holder.appendChild(h('button', { class: 'btn light', onclick: function () { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); } }, svg('send', 20), 'واتساب نص'));
+      }, L); };
+      if (document.fonts && document.fonts.load) document.fonts.load('700 30px Cairo').then(go3, go3); else go3();
+    });
+  }
+  function shareBtns(st) {
+    return h('div', { class: 'row2', style: 'margin:0 0 10px' }, h('button', { class: 'btn green', onclick: function () { listShare(st); } }, svg('send', 20), 'ابعت القائمة واتساب'));
+  }
+  function cancelledPage() {
+    app.appendChild(top('الملغية', 'كل العمليات الملغية', '#/rooms'));
+    var list = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).sort(sortE);
+    if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات ملغية')); return; }
+    app.appendChild(shareBtns('cancelled'));
+    var cur = '';
+    list.forEach(function (e) {
+      if (e.date !== cur) { cur = e.date; app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur))); }
+      var room = roomOf(e.room);
+      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST.cancelled.c, role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+        h('span', { class: 'tm' }, e.time),
+        h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e))));
+    });
+  }
+
   function quickStatus(e) {
     sheet(function (sh, close) {
       sh.appendChild(h('h2', null, e.op));
       ST_KEYS.forEach(function (k) {
-        sh.appendChild(h('button', { class: 'btn', style: 'background:' + ST[k].c, onclick: function () { e.status = k; e.sent = false; save(); close(); render(); toast(ST[k].l); } }, ST[k].l));
+        sh.appendChild(h('button', { class: 'btn', style: 'background:' + ST[k].c, onclick: function () { close(); setStatus(e, k, render); } }, ST[k].l));
       });
     });
   }
@@ -273,10 +342,10 @@
     if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
     return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
       h('span', { class: 'tm' }, e.time),
-      h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null),
+      h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null, whyEl(e)),
       h('div', { class: 'sts' }, ST_KEYS.map(function (s) {
         var on = s === k;
-        return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s].c + ';border-color:' + ST[s].c + ';color:#fff' : 'color:' + ST[s].c, 'aria-label': ST[s].l, onclick: function (ev) { ev.stopPropagation(); if (s === k) return; e.status = s; e.sent = false; save(); render(); toast(ST[s].l); } }, svg(SI[s], 17), ST[s].l);
+        return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s].c + ';border-color:' + ST[s].c + ';color:#fff' : 'color:' + ST[s].c, 'aria-label': ST[s].l, onclick: function (ev) { ev.stopPropagation(); if (s === k) return; setStatus(e, s, render); } }, svg(SI[s], 17), ST[s].l);
       })),
       e.sent ? null : h('span', { class: 'new' }));
   }
@@ -314,7 +383,7 @@
   var PL = { done: 'تمت', cancelled: 'اتلغت', postponed: 'اتأجلت' };
   function upcomingPage() { pendingPage(true); }
   function pendingPage(future) {
-    app.appendChild(top(future ? 'قادمة' : 'حجز', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
+    app.appendChild(top(future ? 'حجز مسبق' : 'الليسته اليوميه', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
     var td = todayStr();
     var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? e.date > td : e.date <= td) && (stOf(e) === 'booked' || (!future && e.date === td) || touched[e.id]); }).sort(sortE);
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }
@@ -326,10 +395,10 @@
         app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur) + tag));
       }
       var k = stOf(e), room = roomOf(e.room), sub = [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ');
-      function setS(s2) { return function (ev) { ev.stopPropagation(); e.status = (s2 === k ? 'booked' : s2); e.sent = false; touched[e.id] = 1; save(); render(); toast(ST[stOf(e)].l); }; }
+      function setS(s2) { return function (ev) { ev.stopPropagation(); touched[e.id] = 1; setStatus(e, s2 === k ? 'booked' : s2, render); }; }
       app.appendChild(h('div', { class: 'entry' + (k !== 'booked' ? ' dn' : ''), style: k !== 'booked' ? 'border-inline-start:6px solid ' + ST[k].c : '', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
         h('span', { class: 'tm' }, e.time),
-        h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, sub)),
+        h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
         h('div', { class: 'sts two' }, ['cancelled', 'postponed'].map(function (s2) {
           var on = s2 === k;
@@ -345,12 +414,13 @@
     var ids = list.map(function (e) { return e.id; });
     Object.keys(pSel).forEach(function (k) { if (ids.indexOf(k) < 0) delete pSel[k]; });
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات مؤجلة')); return; }
+    app.appendChild(shareBtns('postponed'));
     var bar = h('div', { class: 'pbar' });
     var holder = h('div');
     function nsel() { return Object.keys(pSel).length; }
     function move(date) {
       var n = 0;
-      state.entries.forEach(function (e) { if (pSel[e.id]) { e.from = e.date; e.date = date; e.status = 'booked'; e.sent = false; n++; } });
+      state.entries.forEach(function (e) { if (pSel[e.id]) { e.from = e.date; e.date = date; e.status = 'booked'; e.why = ''; e.sent = false; n++; } });
       pSel = {}; save(); toast('تم نقل ' + n + ' إلى ' + dayName(date) + ' ' + dmy(date)); render();
     }
     function tomorrow() { var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -377,7 +447,7 @@
         var on = !!pSel[e.id], room = roomOf(e.room);
         holder.appendChild(h('div', { class: 'entry sel' + (on ? ' on' : ''), role: 'button', tabindex: 0, onclick: function () { if (pSel[e.id]) delete pSel[e.id]; else pSel[e.id] = 1; draw(); } },
           h('span', { class: 'ck' }, on ? svg('check', 20, '#fff') : null),
-          h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')))));
+          h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')), whyEl(e))));
       });
       drawBar();
     }
@@ -415,8 +485,8 @@
     return order;
   }
   var MAXH = 2300, HEAD = 340, FOOT = 190;
-  function drawSummary(date, cb) {
-    var data = dayData(date), W = 875;
+  function drawSummary(date, cb, opt) {
+    var data = opt ? opt.data : dayData(date), W = 875;
     var logo = new Image();
     function go2() {
       var m = document.createElement('canvas').getContext('2d');
@@ -433,7 +503,7 @@
         var items = [];
         byDoctor(g.list).forEach(function (d) {
           items.push({ t: 'h', d: d, hh: 66 });
-          d.list.forEach(function (e) { var l1 = wrap(m, e.op, 400, 2); items.push({ t: 'r', d: d, e: e, l1: l1, hh: Math.max(72, 28 + l1.length * 38) }); });
+          d.list.forEach(function (e) { var l1 = wrap(m, e.op, 400, 2); var wy = (e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? wrap(m, 'السبب: ' + e.why, 560, 2) : []; items.push({ t: 'r', d: d, e: e, l1: l1, wy: wy, g: g, hh: Math.max(72, 28 + l1.length * 38 + wy.length * 34) }); });
         });
         var i = 0, first = true;
         while (i < items.length) {
@@ -463,13 +533,13 @@
         ctx.fillStyle = '#bfe3df'; ctx.font = F(26); ctx.fillText('وحدة المناظير · Endoscopy Unit', 822, 142);
         var gg = ctx.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#c9a227'); gg.addColorStop(1, '#ecc94b');
         ctx.fillStyle = gg; ctx.fillRect(0, 205, W, 135);
-        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(54); ctx.fillText('ليسته العمليات يوم ' + dayName(date), W / 2, 275);
-        ctx.font = F(30); ctx.fillText('الموافق ' + dmy(date) + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, 322);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(54); ctx.fillText(opt ? opt.title : 'ليسته العمليات يوم ' + dayName(date), W / 2, 275);
+        ctx.font = F(30); ctx.fillText((opt ? opt.sub : 'الموافق ' + dmy(date)) + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, 322);
         if (!p.cards.length && !data.length) { ctx.fillStyle = '#fff'; ctx.font = F(34); ctx.fillText('لا توجد عمليات مسجلة في هذا اليوم', W / 2, 470); }
         p.cards.forEach(function (cd) {
           var y0 = HEAD + cd.y;
           ctx.fillStyle = '#fff'; rr(ctx, 58, y0, 759, cd.ch, 28); ctx.fill();
-          ctx.textAlign = 'right'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(26); ctx.fillText('غرفة العمليات' + (cd.cont ? ' (تابع)' : ''), 782, y0 + 46);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(26); ctx.fillText((cd.g.small || 'غرفة العمليات') + (cd.cont ? ' (تابع)' : ''), 782, y0 + 46);
           ctx.fillStyle = '#123c42'; ctx.font = F(44); ctx.fillText(cd.g.room.name, 782, y0 + 92);
           ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(34); ctx.fillText(cd.g.list.length + ' ', 92, y0 + 88);
           ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, y0 + 108); ctx.lineTo(782, y0 + 108); ctx.stroke();
@@ -486,10 +556,13 @@
             ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 22, 112, 44, 22); ctx.fill();
             ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.e.time, 148, mid + 9); ctx.direction = 'rtl';
             ctx.fillStyle = ST[sk].c; rr(ctx, 214, mid - 20, 112, 40, 20); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.font = F(23); ctx.fillText(ST[sk].l, 270, mid + 8);
+            var pl = r.g.byDate ? roomOf(r.e.room).name : ST[sk].l, pf = 23;
+            ctx.fillStyle = '#fff'; ctx.font = F(pf); while (ctx.measureText(pl).width > 100 && pf > 13) { pf -= 1; ctx.font = F(pf); }
+            ctx.fillText(pl, 270, mid + 8);
             ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(31);
-            var ty = mid - (r.l1.length * 38) / 2 + 29;
+            var ty = mid - (r.l1.length * 38 + r.wy.length * 34) / 2 + 29;
             r.l1.forEach(function (ln, k) { ctx.fillText(ln, 770, ty + k * 38); });
+            if (r.wy.length) { ctx.fillStyle = ST[sk].c; ctx.font = F(24); r.wy.forEach(function (ln, k) { ctx.fillText(ln, 770, ty + r.l1.length * 38 + k * 34 - 4); }); }
             ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry + r.hh); ctx.lineTo(782, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
             ry += r.hh;
           });
@@ -511,13 +584,13 @@
     }
     logo.onload = go2; logo.onerror = go2; logo.src = './photos/logo.png';
   }
-  function summaryText(date, data, total) {
-    var t = '*ليسته العمليات يوم ' + dayName(date) + '*\nالموافق ' + dmy(date) + '\n';
+  function summaryText(date, data, total, opt) {
+    var t = opt ? '*' + opt.title + '*\n' + opt.sub + '\n' : '*ليسته العمليات يوم ' + dayName(date) + '*\nالموافق ' + dmy(date) + '\n';
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
       byDoctor(g.list).forEach(function (d) {
         t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
-        d.list.forEach(function (e) { t += e.time + ' - ' + e.op + ' (' + ST[stOf(e)].l + ')\n'; });
+        d.list.forEach(function (e) { t += e.time + ' - ' + e.op + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
       });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);
@@ -576,11 +649,13 @@
 
   function render() {
     app.innerHTML = '';
+    Array.prototype.forEach.call(document.querySelectorAll('.scrim'), function (s) { s.remove(); });
     window.scrollTo(0, 0);
     var hsh = location.hash || '';
     if (hsh.indexOf('#/room/') === 0) return roomPage(hsh.slice(7));
     if (hsh === '#/summary') return summary();
     if (hsh === '#/postponed') return postponedPage();
+    if (hsh === '#/cancelled') return cancelledPage();
     if (hsh === '#/pending') return pendingPage();
     if (hsh === '#/upcoming') return upcomingPage();
     if (hsh === '#/rooms') return rooms();

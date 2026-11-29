@@ -150,3 +150,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mtile { padding: 10px 2px; border-radius: 16px; }
 .mtile .mt { font-size: 12.5px; }
 .mtile .mn { font-size: 28px; }
+
+.why { display:block; font-size:13px; margin-top:2px; font-weight:700; }
+.sumbtn { width:100%; margin:0 0 12px; position:relative; }
+.sbadge { background:#d93f32; color:#fff; border-radius:12px; padding:0 8px; font-size:14px; min-width:22px; margin-inline-start:6px; }
+.mtile .mt { white-space: normal; text-align:center; line-height:1.2; font-size:12px; min-height:29px; display:flex; align-items:center; }

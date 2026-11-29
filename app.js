@@ -162,26 +162,12 @@
     var npost = state.entries.filter(function (e) { return stOf(e) === 'postponed' && roomOf(e.room); }).length;
     var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
     app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
-    var tc = stCounts(tdAll), tiles = h('div', { class: 'tiles' }), curT = null;
-    function drawTiles() {
-      tiles.innerHTML = '';
-      ST_KEYS.forEach(function (k) {
-        tiles.appendChild(h('button', { class: 'tile' + (curT === k ? ' on' : ''), style: 'background:' + ST[k].bg + ';color:' + ST[k].c + (curT === k ? ';border-color:' + ST[k].c : ''), onclick: function () { curT = curT === k ? null : k; drawTiles(); showT(); } },
-          h('span', { class: 'tl' }, svg(SI[k], 17), ST[k].l), h('span', { class: 'tn' }, String(tc[k]))));
-      });
-    }
-    function showT() {
-      res.innerHTML = '';
-      if (!curT) { rest.style.display = ''; return; }
-      rest.style.display = 'none';
-      var l = tdAll.filter(function (e) { return stOf(e) === curT; }).sort(sortE);
-      res.appendChild(h('div', { class: 'daylabel' }, ST[curT].l + ' اليوم · ' + l.length));
-      if (!l.length) res.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات'));
-      l.forEach(function (e) { res.appendChild(entryRow(roomOf(e.room), e, true)); });
-    }
-    app.appendChild(h('div', { class: 'statcard' }, h('div', { class: 'sth' }, 'الحالات دلوقتي', h('small', null, dayName(todayStr()) + ' ' + dmy(todayStr()))), tiles));
+    var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room); }).length;
+    app.appendChild(h('button', { class: 'bigtile', style: 'background:' + ST.booked.bg + ';color:' + ST.booked.c, onclick: function () { go('#/pending'); } },
+      h('span', { class: 'bl' }, svg('cal', 26), 'حجز'),
+      h('span', { class: 'bn' }, String(npend)),
+      h('span', { class: 'bs' }, npend ? 'دوس عشان تأكد اللي حصل' : 'مفيش عمليات في الانتظار')));
     var res = h('div'), rest = h('div');
-    drawTiles();
     app.appendChild(h('button', { class: 'btn sumbtn', onclick: function () { go('#/summary'); } },
       h('span', { class: 'st' }, svg('image', 24), 'ملخص اليوم للواتساب'),
       h('span', { class: 'n' + (n ? '' : ' zero') }, n ? n + ' جديد' : '0')));
@@ -192,8 +178,7 @@
     app.appendChild(searchBox(function (q) {
       q = q.trim(); res.innerHTML = '';
       rest.style.display = q ? 'none' : '';
-      if (!q) { curT = null; drawTiles(); return; }
-      curT = null; drawTiles();
+      if (!q) return;
       var found = state.entries.filter(function (e) { return matches(e, q) && roomOf(e.room); }).sort(sortE).reverse();
       if (!found.length) res.appendChild(h('div', { class: 'empty' }, 'لا توجد نتائج'));
       found.forEach(function (e) { res.appendChild(entryRow(roomOf(e.room), e, true)); });
@@ -322,6 +307,28 @@
     if (all.length) app.appendChild(searchBox(draw));
     app.appendChild(holder); draw('');
     app.appendChild(h('div', { class: 'fab' }, h('button', { class: 'btn', onclick: function () { entryForm(room, null); } }, svg('plus', 22), 'تسجيل عملية')));
+  }
+
+  function pendingPage() {
+    app.appendChild(top('حجز', 'كل العمليات اللي لسه ما اتأكدتش', '#/rooms'));
+    var list = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room); }).sort(sortE);
+    if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }
+    var cur = '', td = todayStr();
+    list.forEach(function (e) {
+      if (e.date !== cur) {
+        cur = e.date;
+        var tag = e.date < td ? ' · فاتت' : (e.date === td ? ' · النهارده' : '');
+        app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur) + tag));
+      }
+      var room = roomOf(e.room), sub = [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ');
+      function setS(k) { return function (ev) { ev.stopPropagation(); e.status = k; e.sent = false; save(); render(); toast(ST[k].l); }; }
+      app.appendChild(h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+        h('span', { class: 'tm' }, e.time),
+        h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, sub)),
+        h('div', { class: 'sts three' }, ['done', 'cancelled', 'postponed'].map(function (k) {
+          return h('button', { class: 'stb', style: 'color:' + ST[k].c, onclick: setS(k) }, svg(SI[k], 17), ST[k].l);
+        }))));
+    });
   }
 
   var pSel = {}, pDate = null;
@@ -567,6 +574,7 @@
     if (hsh.indexOf('#/room/') === 0) return roomPage(hsh.slice(7));
     if (hsh === '#/summary') return summary();
     if (hsh === '#/postponed') return postponedPage();
+    if (hsh === '#/pending') return pendingPage();
     if (hsh === '#/rooms') return rooms();
     welcome();
   }

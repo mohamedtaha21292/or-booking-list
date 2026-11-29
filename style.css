@@ -1,0 +1,79 @@
+@font-face { font-family: Cairo; src: url('./fonts/cairo-bold.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+html, body, #root { margin: 0; min-height: 100%; }
+body { background: #e9f2f2; }
+.app, .app * { box-sizing: border-box; font-family: Cairo, "Noto Sans Arabic", system-ui, sans-serif; }
+.app { min-height: 100vh; padding: 12px 12px 90px; background: linear-gradient(180deg, #f2f8f8, #e6f0f0); color: #123c42; font-weight: 700; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.top { display: flex; align-items: center; gap: 10px; padding: 6px 4px 12px; }
+.top h1 { margin: 0; font-size: 22px; color: #0f5a63; flex: none; }
+.top small { flex: 1; min-width: 0; color: #6b7c7e; font-size: 13px; font-weight: 400; }
+.top .ico { color: #0f5a63; flex: none; }
+.back { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 14px; background: #ddebeb; color: #0f5a63; flex: none; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 8px 14px; border: 1px solid #e2efee; border-radius: 22px; background: #fff; color: #0f5a63; box-shadow: 0 2px 10px rgba(12,74,82,.07); min-height: 150px; justify-content: center; }
+.card:active { transform: scale(.98); }
+.card .ci { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 18px; background: #e3f1f0; }
+.card b { font-size: 17px; text-align: center; overflow-wrap: anywhere; }
+.card small { font-size: 13px; color: #6b7c7e; font-weight: 400; }
+.dots { position: absolute; top: 8px; inset-inline-start: 6px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: transparent; color: #6b7c7e; border-radius: 12px; }
+.dots:active { background: #e3f1f0; }
+.badge { position: absolute; top: 12px; inset-inline-end: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #d93f32; color: #fff; font-size: 13px; display: grid; place-items: center; }
+.card.add { border: 2px dashed #9cc3c4; background: #f4fafa; box-shadow: none; }
+.card.add .ci { background: #fff; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; border: 0; border-radius: 16px; background: #0f5a63; color: #fff; font-size: 17px; box-shadow: 0 3px 10px rgba(12,74,82,.3); }
+.btn.green { background: #1f9d55; }
+.btn.light { background: #ddebeb; color: #0f5a63; box-shadow: none; }
+.btn.red { background: #fbe3e0; color: #b3261e; box-shadow: none; }
+.btn:active { transform: scale(.98); }
+.row2 { display: flex; gap: 8px; margin-top: 10px; }
+.sumbtn { margin: 4px 0 14px; justify-content: space-between; padding: 0 16px; background: linear-gradient(120deg, #0c4a52, #12707a 60%, #2f9e97); }
+.sumbtn .st { display: flex; align-items: center; gap: 10px; }
+.sumbtn .n { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; background: #ffe58a; color: #5a4300; display: grid; place-items: center; font-size: 15px; }
+.sumbtn .n.zero { background: rgba(255,255,255,.25); color: #fff; }
+.welcome { min-height: calc(100vh - 24px); display: flex; flex-direction: column; justify-content: center; gap: 16px; max-width: 520px; margin: 0 auto; }
+.welcome img { width: 100%; border-radius: 22px; box-shadow: 0 6px 18px rgba(12,74,82,.2); }
+.welcome h1 { margin: 0; text-align: center; font-size: 30px; color: #0f5a63; letter-spacing: .4px; font-family: Roboto, Arial, system-ui, sans-serif; }
+.welcome p { margin: -8px 0 0; text-align: center; color: #57707a; font-weight: 400; font-size: 15px; }
+.entry { background: #fff; border-radius: 18px; padding: 12px 14px; margin-bottom: 8px; border: 1px solid #e2efee; box-shadow: 0 2px 10px rgba(12,74,82,.07); display: flex; gap: 12px; align-items: center; width: 100%; text-align: start; }
+.entry .tm { flex: none; min-width: 64px; text-align: center; padding: 8px 6px; border-radius: 12px; background: #e3f1f0; color: #0f5a63; font-size: 14px; }
+.entry .tx { flex: 1; min-width: 0; }
+.entry .tx b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.entry .tx span { display: block; font-size: 13px; color: #57707a; font-weight: 400; overflow-wrap: anywhere; }
+.entry .new { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #d93f32; }
+.dayh { margin: 14px 4px 8px; color: #0f5a63; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.dayh small { color: #6b7c7e; font-weight: 400; }
+.empty { text-align: center; color: #6b7c7e; font-weight: 400; padding: 36px 10px; }
+.fab { position: fixed; bottom: 16px; inset-inline: 12px; z-index: 5; max-width: 600px; margin: 0 auto; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip { flex: 1; min-width: 70px; min-height: 44px; border: 0; border-radius: 14px; background: #ddebeb; color: #2a5a60; font-size: 15px; }
+.chip.on { background: #0f5a63; color: #fff; }
+.sumroom { background: #fff; border-radius: 18px; padding: 12px 14px; margin-bottom: 8px; border: 1px solid #e2efee; }
+.sumroom h3 { margin: 0 0 6px; color: #0f5a63; font-size: 16px; display: flex; justify-content: space-between; }
+.sumroom div { font-size: 14px; font-weight: 400; padding: 4px 0; border-top: 1px dashed #d4e5e5; overflow-wrap: anywhere; }
+.sumroom div b { color: #0f5a63; }
+.msgbox { white-space: pre-wrap; background: #e7f6e7; border-radius: 16px; padding: 12px 14px; font-size: 13px; font-weight: 400; line-height: 1.7; margin: 10px 0; direction: rtl; overflow-wrap: anywhere; }
+.scrim { position: fixed; inset: 0; background: rgba(8,40,44,.55); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 560px; background: #fff; border-radius: 26px 26px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; max-height: 92vh; overflow: auto; }
+.sheet h2 { margin: 0 0 2px; font-size: 19px; color: #0f5a63; }
+.sheet label { font-size: 13px; color: #57707a; display: block; margin-bottom: 3px; font-weight: 400; }
+.sheet input, .sheet textarea { width: 100%; min-height: 50px; padding: 10px 12px; border: 1.5px solid #c4dddc; border-radius: 14px; background: #f7fbfb; font-size: 17px; color: #123c42; font-weight: 700; }
+.sheet textarea { min-height: 70px; resize: none; }
+.sheet input:focus, .sheet textarea:focus { outline: 0; border-color: #0f5a63; background: #fff; }
+.two { display: flex; gap: 8px; }
+.two > div { flex: 1; min-width: 0; }
+.menuitem { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; border: 0; border-radius: 14px; background: #f1f7f7; font-size: 17px; color: #0f5a63; text-align: start; width: 100%; }
+.menuitem.red { color: #b3261e; background: #fdf0ee; }
+.toast { position: fixed; top: 14px; inset-inline: 12px; margin: 0 auto; max-width: 420px; z-index: 40; background: #0c4a52; color: #fff; padding: 12px 16px; border-radius: 14px; text-align: center; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.hint { color: #6b7c7e; font-weight: 400; font-size: 12px; text-align: center; margin-top: 14px; }
+.welcome .wcard { background: #fff; border-radius: 22px; padding: 22px 16px; display: flex; flex-direction: column; gap: 12px; text-align: center; box-shadow: 0 2px 10px rgba(12,74,82,.07); }
+.welcome .wcard b { font-size: 21px; color: #123c42; }
+.welcome .wcard span { font-size: 14px; color: #6b7c7e; font-weight: 400; }
+.welcome .wbtn { min-height: 58px; border: 0; border-radius: 16px; background: #2f6b66; color: #fff; font-size: 20px; }
+.welcome .wnote { background: #fff; border-radius: 16px; padding: 16px; text-align: center; font-size: 14px; color: #6b7c7e; font-weight: 400; }
+.welcome .wfoot { display: flex; justify-content: space-between; align-items: flex-end; background: #1d3d3d; color: #fff; border-radius: 20px; padding: 16px 18px; direction: ltr; }
+.welcome .wfoot small { font-size: 14px; font-weight: 400; opacity: .9; }
+.welcome .wfoot div { text-align: right; }
+.welcome .wfoot div small { display: block; letter-spacing: 2px; font-size: 12px; opacity: .8; }
+.welcome .wfoot div b { font-size: 19px; font-family: Roboto, Arial, sans-serif; }
+.welcome h1.ar { font-family: Cairo, sans-serif; font-size: 30px; color: #2f6b66; }
+.preview { width: 100%; border-radius: 16px; box-shadow: 0 4px 16px rgba(12,74,82,.25); display: block; margin: 8px 0; }

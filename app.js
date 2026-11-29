@@ -309,74 +309,95 @@
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r);
     ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
+  var MAXH = 2300, HEAD = 340, FOOT = 190;
   function drawSummary(date, cb) {
     var data = dayData(date), W = 875;
     var logo = new Image();
     function go2() {
-      var c = document.createElement('canvas'), ctx = c.getContext('2d');
-      c.width = W; c.height = 4000;
-      ctx.direction = 'rtl'; ctx.textBaseline = 'alphabetic';
+      var m = document.createElement('canvas').getContext('2d');
+      m.direction = 'rtl';
       var F = function (s) { return '700 ' + s + 'px Cairo, "Noto Sans Arabic", sans-serif'; };
-      // pre-measure layout
-      var y = 392, plan = [];
+      m.font = F(32);
+      var allList = data.reduce(function (a, g) { return a.concat(g.list); }, []);
+      var total = allList.length, tline = stLine(allList), barH = tline ? 140 : 96;
+      var limit = MAXH - HEAD - FOOT;
+      // layout into pages
+      var pages = [{ cards: [], y: 52 }], pg = pages[0];
+      function newPage() { pg = { cards: [], y: 52 }; pages.push(pg); }
       data.forEach(function (g) {
-        ctx.font = F(32);
         var rows = g.list.map(function (e) {
-          var l1 = wrap(ctx, e.op, 560, 2);
+          var l1 = wrap(m, e.op, 560, 2);
           var sub = [e.cs, e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
-          return { e: e, l1: l1, sub: sub, hh: Math.max(122, 40 + l1.length * 40 + (sub ? 34 : 0)) };
+          return { e: e, l1: l1, sub: sub, hh: Math.max(104, 40 + l1.length * 40 + (sub ? 34 : 0)) };
         });
-        var ch = 110 + rows.reduce(function (s, r) { return s + r.hh; }, 0) + 20;
-        plan.push({ g: g, rows: rows, y: y, ch: ch }); y += ch + 28;
+        var i = 0, first = true;
+        while (i < rows.length) {
+          var card = { g: g, rows: [], cont: !first, y: pg.y }, h0 = 110 + 20;
+          if (pg.y + h0 + rows[i].hh > limit && pg.cards.length) { newPage(); card.y = pg.y; }
+          var used = h0;
+          while (i < rows.length && (card.rows.length === 0 || card.y + used + rows[i].hh <= limit)) { card.rows.push(rows[i]); used += rows[i].hh; i++; }
+          card.ch = used; pg.cards.push(card); pg.y = card.y + used + 28; first = false;
+          if (i < rows.length) newPage();
+        }
       });
-      var total = data.reduce(function (s, g) { return s + g.list.length; }, 0);
-      var tline = stLine(data.reduce(function (a, g) { return a.concat(g.list); }, [])); var barH = tline ? 140 : 96; var totY = y + 4, H = Math.max(1313, totY + barH + 40 + 190);
-      var gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#14606a'); gr.addColorStop(1, '#2a8a8c');
-      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(8,60,66,.55)'; ctx.fillRect(0, 0, W, 205);
-      if (logo.complete && logo.naturalWidth) { ctx.drawImage(logo, 52, 50, 165, 107); }
-      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = F(52); ctx.fillText('مستشفى العربى', 822, 98);
-      ctx.fillStyle = '#bfe3df'; ctx.font = F(26); ctx.fillText('وحدة المناظير · Endoscopy Unit', 822, 142);
-      var gg = ctx.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#c9a227'); gg.addColorStop(1, '#ecc94b');
-      ctx.fillStyle = gg; ctx.fillRect(0, 205, W, 135);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(54); ctx.fillText('ليسته العمليات يوم ' + dayName(date), W / 2, 275);
-      ctx.font = F(30); ctx.fillText('الموافق ' + dmy(date), W / 2, 322);
-      if (!plan.length) { ctx.fillStyle = '#fff'; ctx.font = F(34); ctx.fillText('لا توجد عمليات مسجلة في هذا اليوم', W / 2, 470); }
-      plan.forEach(function (p) {
-        ctx.fillStyle = '#fff'; rr(ctx, 58, p.y, 759, p.ch, 28); ctx.fill();
-        ctx.textAlign = 'right'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(26); ctx.fillText('غرفة العمليات', 782, p.y + 46);
-        ctx.fillStyle = '#123c42'; ctx.font = F(44); ctx.fillText(p.g.room.name, 782, p.y + 92);
-        ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(34); ctx.fillText(p.g.list.length + ' ', 92, p.y + 88);
-        ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, p.y + 108); ctx.lineTo(782, p.y + 108); ctx.stroke();
-        var ry = p.y + 110;
-        p.rows.forEach(function (r, i) {
-          if (i) { ctx.setLineDash([6, 6]); ctx.strokeStyle = '#cfe0e0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry); ctx.lineTo(782, ry); ctx.stroke(); ctx.setLineDash([]); }
-          var mid = ry + r.hh / 2;
-          var sk = stOf(r.e);
-          ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 46, 120, 48, 24); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(27); ctx.fillText(r.e.time, 152, mid - 11); ctx.direction = 'rtl';
-          ctx.fillStyle = ST[sk].c; rr(ctx, 92, mid + 8, 120, 40, 20); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.font = F(24); ctx.fillText(ST[sk].l, 152, mid + 37);
-          ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32);
-          var ty = ry + (r.hh - (r.l1.length * 40 + (r.sub ? 34 : 0))) / 2 + 30;
-          r.l1.forEach(function (ln, k) { ctx.fillText(ln, 782, ty + k * 40); });
-          if (r.sub) { ctx.fillStyle = '#5b7378'; ctx.font = F(24); ctx.fillText(r.sub, 782, ty + r.l1.length * 40 - 2); }
-          ry += r.hh;
+      if (pg.y - 28 + 4 + barH > limit && pg.cards.length) newPage();
+      var last = pages[pages.length - 1]; last.bar = true; last.barY = last.y - 28 + 32;
+      var outs = [];
+      pages.forEach(function (p, pi) {
+        var endY = p.bar ? p.barY + barH : (p.y - 28);
+        var H = Math.max(1313, HEAD + endY + 40 + FOOT - 52 + 52 - 52 + 0);
+        H = Math.max(1313, endY + HEAD + 40 + FOOT - 0);
+        var c = document.createElement('canvas'), ctx = c.getContext('2d'); c.width = W; c.height = H;
+        ctx.direction = 'rtl'; ctx.textBaseline = 'alphabetic';
+        var gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#14606a'); gr.addColorStop(1, '#2a8a8c');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(8,60,66,.55)'; ctx.fillRect(0, 0, W, 205);
+        if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 52, 50, 165, 107);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = F(52); ctx.fillText('مستشفى العربى', 822, 98);
+        ctx.fillStyle = '#bfe3df'; ctx.font = F(26); ctx.fillText('وحدة المناظير · Endoscopy Unit', 822, 142);
+        var gg = ctx.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#c9a227'); gg.addColorStop(1, '#ecc94b');
+        ctx.fillStyle = gg; ctx.fillRect(0, 205, W, 135);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(54); ctx.fillText('ليسته العمليات يوم ' + dayName(date), W / 2, 275);
+        ctx.font = F(30); ctx.fillText('الموافق ' + dmy(date) + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, 322);
+        if (!p.cards.length && !data.length) { ctx.fillStyle = '#fff'; ctx.font = F(34); ctx.fillText('لا توجد عمليات مسجلة في هذا اليوم', W / 2, 470); }
+        p.cards.forEach(function (cd) {
+          var y0 = HEAD + cd.y;
+          ctx.fillStyle = '#fff'; rr(ctx, 58, y0, 759, cd.ch, 28); ctx.fill();
+          ctx.textAlign = 'right'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(26); ctx.fillText('غرفة العمليات' + (cd.cont ? ' (تابع)' : ''), 782, y0 + 46);
+          ctx.fillStyle = '#123c42'; ctx.font = F(44); ctx.fillText(cd.g.room.name, 782, y0 + 92);
+          ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(34); ctx.fillText(cd.g.list.length + ' ', 92, y0 + 88);
+          ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, y0 + 108); ctx.lineTo(782, y0 + 108); ctx.stroke();
+          var ry = y0 + 110;
+          cd.rows.forEach(function (r, i) {
+            if (i) { ctx.setLineDash([6, 6]); ctx.strokeStyle = '#cfe0e0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry); ctx.lineTo(782, ry); ctx.stroke(); ctx.setLineDash([]); }
+            var mid = ry + r.hh / 2, sk = stOf(r.e);
+            ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 46, 120, 48, 24); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(27); ctx.fillText(r.e.time, 152, mid - 11); ctx.direction = 'rtl';
+            ctx.fillStyle = ST[sk].c; rr(ctx, 92, mid + 8, 120, 40, 20); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.font = F(24); ctx.fillText(ST[sk].l, 152, mid + 37);
+            ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32);
+            var ty = ry + (r.hh - (r.l1.length * 40 + (r.sub ? 34 : 0))) / 2 + 30;
+            r.l1.forEach(function (ln, k) { ctx.fillText(ln, 782, ty + k * 40); });
+            if (r.sub) { ctx.fillStyle = '#5b7378'; ctx.font = F(24); ctx.fillText(r.sub, 782, ty + r.l1.length * 40 - 2); }
+            ry += r.hh;
+          });
         });
+        if (p.bar) {
+          var totY = HEAD + p.barY;
+          ctx.fillStyle = '#0d4a52'; rr(ctx, 58, totY, 759, barH, 26); ctx.fill();
+          ctx.strokeStyle = '#d9b73b'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.textAlign = 'right'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(30); ctx.fillText('إجمالي العمليات', 782, totY + 60);
+          ctx.textAlign = 'left'; ctx.fillStyle = '#ecc94b'; ctx.font = F(40); ctx.fillText('عمليات ' + total, 92, totY + 63);
+          if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(27); ctx.fillText(tline, W / 2, totY + 117); }
+        }
+        ctx.textAlign = 'center'; ctx.direction = 'ltr';
+        ctx.fillStyle = '#ecc94b'; ctx.font = '700 34px Roboto, Arial, sans-serif'; ctx.fillText('H.N.Endoscopy', W / 2, H - 98);
+        ctx.fillStyle = '#fff'; ctx.font = '700 32px Roboto, Arial, sans-serif'; ctx.fillText('MR.Mohamed Taha', W / 2, H - 52);
+        outs.push(c);
       });
-      ctx.fillStyle = '#0d4a52'; rr(ctx, 58, totY, 759, barH, 26); ctx.fill();
-      ctx.strokeStyle = '#d9b73b'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.textAlign = 'right'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(30); ctx.fillText('إجمالي العمليات', 782, totY + 60);
-      ctx.textAlign = 'left'; ctx.fillStyle = '#ecc94b'; ctx.font = F(40); ctx.fillText('عمليات ' + total, 92, totY + 63);
-      if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(27); ctx.fillText(tline, W / 2, totY + 117); }
-      ctx.textAlign = 'center'; ctx.direction = 'ltr';
-      ctx.fillStyle = '#ecc94b'; ctx.font = '700 34px Roboto, Arial, sans-serif'; ctx.fillText('H.N.Endoscopy', W / 2, H - 98);
-      ctx.fillStyle = '#fff'; ctx.font = '700 32px Roboto, Arial, sans-serif'; ctx.fillText('MR.Mohamed Taha', W / 2, H - 52);
-      var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(c, 0, 0);
-      cb(out, data, total);
+      cb(outs, data, total);
     }
     logo.onload = go2; logo.onerror = go2; logo.src = './photos/logo.png';
-    (document.fonts && document.fonts.load ? document.fonts.load('700 30px Cairo').catch(function () {}) : Promise.resolve());
   }
   function summaryText(date, data, total) {
     var t = '*ليسته العمليات يوم ' + dayName(date) + '*\nالموافق ' + dmy(date) + '\n';
@@ -406,31 +427,36 @@
     var holder = h('div', null, h('div', { class: 'empty' }, 'جاري التجهيز...'));
     app.appendChild(holder);
     var date = sumDate;
-    drawSummary(date, function (canvas, data, total) {
+    function ready(f) { if (document.fonts && document.fonts.load) document.fonts.load('700 30px Cairo').then(f, f); else f(); }
+    ready(function () { drawSummary(date, function (canvases, data, total) {
       holder.innerHTML = '';
       if (!total) { holder.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات مسجلة في ' + dayName(date) + ' ' + dmy(date))); return; }
-      var img = h('img', { class: 'preview', alt: 'ملخص' }); img.src = canvas.toDataURL('image/png'); holder.appendChild(img);
+      if (canvases.length > 1) holder.appendChild(h('div', { class: 'hint', style: 'margin:0 0 6px' }, 'الملخص ' + canvases.length + ' صور بالترتيب'));
+      canvases.forEach(function (cv) { var img = h('img', { class: 'preview', alt: 'ملخص' }); img.src = cv.toDataURL('image/png'); holder.appendChild(img); });
       function markSent() { data.forEach(function (g) { g.list.forEach(function (e) { e.sent = true; }); }); save(); }
+      function blobs(cb2) {
+        var out = [], n = 0;
+        canvases.forEach(function (cv, i) { cv.toBlob(function (b) { out[i] = new File([b], 'OR-list-' + date + (canvases.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' }); if (++n === canvases.length) cb2(out); }, 'image/png'); });
+      }
       holder.appendChild(h('button', { class: 'btn green', onclick: function () {
-        canvas.toBlob(function (blob) {
-          var file = new File([blob], 'OR-list-' + date + '.png', { type: 'image/png' });
+        blobs(function (files) {
           var txt = summaryText(date, data, total);
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file] }).then(function () { markSent(); toast('تم الإرسال'); }).catch(function () {});
+          if (navigator.canShare && navigator.canShare({ files: files })) {
+            navigator.share({ files: files }).then(function () { markSent(); toast('تم الإرسال'); }).catch(function () {});
           } else {
-            var a = h('a', { href: URL.createObjectURL(blob), download: file.name }); document.body.appendChild(a); a.click(); a.remove();
-            markSent(); toast('تم حفظ الصورة، ابعتها من الواتس');
+            files.forEach(function (f) { var a = h('a', { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a); a.click(); a.remove(); });
+            markSent(); toast('تم حفظ الصور، ابعتها من الواتس');
             setTimeout(function () { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }, 600);
           }
-        }, 'image/png');
-      } }, svg('send', 22), 'إرسال الصورة واتساب'));
+        });
+      } }, svg('send', 22), canvases.length > 1 ? 'إرسال الصور واتساب' : 'إرسال الصورة واتساب'));
       holder.appendChild(h('div', { class: 'row2' },
         h('button', { class: 'btn light', onclick: function () {
           var txt = summaryText(date, data, total);
           if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('تم النسخ'); }, function () { toast('تعذر النسخ'); }); else toast('تعذر النسخ');
         } }, svg('copy', 20), 'نسخ كنص'),
         h('button', { class: 'btn light', onclick: function () { window.open('https://wa.me/?text=' + encodeURIComponent(summaryText(date, data, total)), '_blank'); markSent(); } }, svg('send', 20), 'واتساب نص')));
-    });
+    }); });
   }
 
   function render() {

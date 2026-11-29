@@ -280,6 +280,8 @@
       });
     } else { e.status = s; e.why = ''; e.sent = false; save(); after(); toast(ST[s].l); }
   }
+  function delEntry(e) { confirmBox('حذف «' + e.op + '»؟', 'نعم، احذف', function () { state.entries = state.entries.filter(function (x) { return x.id !== e.id; }); delete pSel[e.id]; save(); render(); toast('تم الحذف'); }); }
+  function delIcon(e) { return h('button', { class: 'delx', 'aria-label': 'حذف', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 18)); }
   function whyEl(e) { var k = stOf(e); return (e.why && (k === 'cancelled' || k === 'postponed')) ? h('span', { class: 'why', style: 'color:' + ST[k].c }, 'السبب: ' + e.why) : null; }
   function listData(st) {
     var l = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE), out = [], m = {};
@@ -327,7 +329,7 @@
       var room = roomOf(e.room);
       app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
         h('span', { class: 'tm' }, e.time),
-        h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e))));
+        h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e)), delIcon(e)));
     });
   }
   function cancelledPage() { statusListPage('cancelled', 'الملغية', 'كل العمليات الملغية', 'لا توجد عمليات ملغية'); }
@@ -405,10 +407,10 @@
         h('span', { class: 'tm' }, e.time),
         h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
-        h('div', { class: 'sts two' }, ['cancelled', 'postponed'].map(function (s2) {
+        h('div', { class: 'sts three' }, ['cancelled', 'postponed'].map(function (s2) {
           var on = s2 === k;
           return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s2].c + ';border-color:' + ST[s2].c + ';color:#fff' : 'color:' + ST[s2].c, onclick: setS(s2) }, svg(SI[s2], 17), ST[s2].l);
-        }))));
+        }).concat([h('button', { class: 'stb delb', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 17), 'حذف')]))));
     });
   }
 
@@ -452,7 +454,7 @@
         var on = !!pSel[e.id], room = roomOf(e.room);
         holder.appendChild(h('div', { class: 'entry sel' + (on ? ' on' : ''), role: 'button', tabindex: 0, onclick: function () { if (pSel[e.id]) delete pSel[e.id]; else pSel[e.id] = 1; draw(); } },
           h('span', { class: 'ck' }, on ? svg('check', 20, '#fff') : null),
-          h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')), whyEl(e))));
+          h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')), whyEl(e)), delIcon(e)));
       });
       drawBar();
     }

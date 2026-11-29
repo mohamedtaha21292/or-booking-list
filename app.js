@@ -183,7 +183,6 @@
       mt('', 'background:' + ST.done.bg + ';color:' + ST.done.c, 'check', 'تمت', ndone, function () { go('#/done'); }),
       mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
       mt('', 'background:' + ST.cancelled.bg + ';color:' + ST.cancelled.c, 'x', 'الملغية', ncan, function () { go('#/cancelled'); })));
-    app.appendChild(h('button', { class: 'btn green sumbtn', onclick: function () { go('#/summary'); } }, svg('send', 22), 'ابعت الملخص على الواتساب', n ? h('span', { class: 'sbadge' }, String(n)) : null));
     var res = h('div'), rest = h('div');
     var g = h('div', { class: 'grid' });
     app.appendChild(searchBox(function (q) {

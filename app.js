@@ -117,7 +117,7 @@
         h('span', null, 'سجل العمليات'),
         h('button', { class: 'wbtn', onclick: function () { sessionStorage.setItem('or-in', '1'); go('#/rooms'); } }, 'دخول')),
       h('div', { class: 'wnote' }, 'بياناتك محفوظة على جهازك فقط — بدون حسابات.'),
-      h('div', { class: 'wfoot' }, h('small', null, 'H.N. Endoscopy'), h('div', null, h('small', null, 'DESIGNED BY'), h('b', null, 'Mr. Mohamed Taha'), h('em', null, 'Supervisor. Mr.Emad Eldin')))));
+      h('div', { class: 'wfoot' }, h('small', null, 'H.N. Endoscopy'), h('div', null, h('small', null, 'DESIGNED BY'), h('b', null, 'Mr. Mohamed Taha'), h('em', null, 'Nursing supervisor. Mr.Emad Eldin')))));
   }
 
   function roomForm(room) {
@@ -535,7 +535,7 @@
         ctx.fillStyle = 'rgba(8,60,66,.55)'; ctx.fillRect(0, 0, W, 205);
         if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 52, 50, 165, 107);
         ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = F(52); ctx.fillText('مستشفى العربى', 822, 98);
-        ctx.fillStyle = '#bfe3df'; ctx.font = F(26); ctx.fillText('وحدة المناظير · Endoscopy Unit', 822, 142);
+        ctx.fillStyle = '#bfe3df'; ctx.font = F(26); ctx.fillText('قسم العمليات · Operating Department', 822, 142);
         var gg = ctx.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#c9a227'); gg.addColorStop(1, '#ecc94b');
         ctx.fillStyle = gg; ctx.fillRect(0, 205, W, 135);
         ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(54); ctx.fillText(opt ? opt.title : 'ليسته العمليات يوم ' + dayName(date), W / 2, 275);

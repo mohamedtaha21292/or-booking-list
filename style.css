@@ -115,3 +115,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet > div { min-width: 0; }
 .sheet input[type=date], .sheet input[type=time] { display: block; box-sizing: border-box; }
 .scrim, .scrim * { box-sizing: border-box; }
+
+.entry { flex-wrap: wrap; }
+.entry .sts { flex: 1 0 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.entry .stb { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; padding: 0 2px; border-radius: 11px; border: 1.5px solid #d3e4e3; background: #f7fbfb; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.entry .stb svg { flex: none; }
+.entry .stb:not(.on) { opacity: .75; }
+.entry { position: relative; } .entry .new { position: absolute; top: 10px; left: 10px; }

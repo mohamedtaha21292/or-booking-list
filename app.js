@@ -41,6 +41,7 @@
     }
     for (var i = 2; i < arguments.length; i++) {
       var c = arguments[i]; if (c == null || c === false) continue;
+      if (Array.isArray(c)) { c.forEach(function (x) { if (x) e.appendChild(x); }); continue; }
       e.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
     }
     return e;
@@ -262,13 +263,17 @@
       });
     });
   }
+  var SI = { booked: 'cal', done: 'check', cancelled: 'x', postponed: 'clock' };
   function entryRow(room, e, showRoom) {
     var k = stOf(e), sub = [e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
     if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
     return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
       h('span', { class: 'tm' }, e.time),
       h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null),
-      h('button', { class: 'stp', style: 'background:' + ST[k].bg + ';color:' + ST[k].c, 'aria-label': 'تغيير الحالة', onclick: function (ev) { ev.stopPropagation(); quickStatus(e); } }, ST[k].l),
+      h('div', { class: 'sts' }, ST_KEYS.map(function (s) {
+        var on = s === k;
+        return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s].c + ';border-color:' + ST[s].c + ';color:#fff' : 'color:' + ST[s].c, 'aria-label': ST[s].l, onclick: function (ev) { ev.stopPropagation(); if (s === k) return; e.status = s; e.sent = false; save(); render(); toast(ST[s].l); } }, svg(SI[s], 17), ST[s].l);
+      })),
       e.sent ? null : h('span', { class: 'new' }));
   }
   function searchBox(onInput) {
@@ -371,6 +376,12 @@
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r);
     ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
+  function drName(e) { return (e.dr || '').replace(/^د\.?\s*/, '').trim(); }
+  function byDoctor(list) {
+    var map = {}, order = [];
+    list.forEach(function (e) { var k = drName(e); if (!map[k]) { map[k] = { name: k, list: [] }; order.push(map[k]); } map[k].list.push(e); });
+    return order;
+  }
   var MAXH = 2300, HEAD = 340, FOOT = 190;
   function drawSummary(date, cb) {
     var data = dayData(date), W = 875;
@@ -387,19 +398,20 @@
       var pages = [{ cards: [], y: 52 }], pg = pages[0];
       function newPage() { pg = { cards: [], y: 52 }; pages.push(pg); }
       data.forEach(function (g) {
-        var rows = g.list.map(function (e) {
-          var l1 = wrap(m, e.op, 560, 2);
-          var sub = [e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
-          return { e: e, l1: l1, sub: sub, hh: Math.max(104, 40 + l1.length * 40 + (sub ? 34 : 0)) };
+        var items = [];
+        byDoctor(g.list).forEach(function (d) {
+          items.push({ t: 'h', d: d, hh: 66 });
+          d.list.forEach(function (e) { var l1 = wrap(m, e.op, 400, 2); items.push({ t: 'r', d: d, e: e, l1: l1, hh: Math.max(72, 28 + l1.length * 38) }); });
         });
         var i = 0, first = true;
-        while (i < rows.length) {
+        while (i < items.length) {
           var card = { g: g, rows: [], cont: !first, y: pg.y }, h0 = 110 + 20;
-          if (pg.y + h0 + rows[i].hh > limit && pg.cards.length) { newPage(); card.y = pg.y; }
+          if (pg.y + h0 + items[i].hh + (items[i].t === 'r' ? 66 : 0) > limit && pg.cards.length) { newPage(); card.y = pg.y; }
           var used = h0;
-          while (i < rows.length && (card.rows.length === 0 || card.y + used + rows[i].hh <= limit)) { card.rows.push(rows[i]); used += rows[i].hh; i++; }
-          card.ch = used; pg.cards.push(card); pg.y = card.y + used + 28; first = false;
-          if (i < rows.length) newPage();
+          if (items[i].t === 'r') { var hd = { t: 'h', d: items[i].d, hh: 66, cont: true }; card.rows.push(hd); used += hd.hh; }
+          while (i < items.length && (card.rows.length === 0 || card.y + used + items[i].hh + (items[i].t === 'h' ? 72 : 0) <= limit)) { card.rows.push(items[i]); used += items[i].hh; i++; }
+          card.ch = used + 8; pg.cards.push(card); pg.y = card.y + card.ch + 28; first = false;
+          if (i < items.length) newPage();
         }
       });
       if (pg.y - 28 + 4 + barH > limit && pg.cards.length) newPage();
@@ -429,18 +441,24 @@
           ctx.fillStyle = '#123c42'; ctx.font = F(44); ctx.fillText(cd.g.room.name, 782, y0 + 92);
           ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(34); ctx.fillText(cd.g.list.length + ' ', 92, y0 + 88);
           ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, y0 + 108); ctx.lineTo(782, y0 + 108); ctx.stroke();
-          var ry = y0 + 110;
-          cd.rows.forEach(function (r, i) {
-            if (i) { ctx.setLineDash([6, 6]); ctx.strokeStyle = '#cfe0e0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry); ctx.lineTo(782, ry); ctx.stroke(); ctx.setLineDash([]); }
+          var ry = y0 + 118;
+          cd.rows.forEach(function (r) {
+            if (r.t === 'h') {
+              ctx.fillStyle = '#e1f0ef'; rr(ctx, 80, ry + 6, 722, 54, 16); ctx.fill();
+              ctx.textAlign = 'right'; ctx.fillStyle = '#0f5a63'; ctx.font = F(32);
+              ctx.fillText((r.d.name ? 'د. ' + r.d.name : 'بدون استشاري') + (r.cont ? ' (تابع)' : ''), 782, ry + 45);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(28); ctx.fillText(String(r.d.list.length), 104, ry + 44);
+              ry += r.hh; return;
+            }
             var mid = ry + r.hh / 2, sk = stOf(r.e);
-            ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 46, 120, 48, 24); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(27); ctx.fillText(r.e.time, 152, mid - 11); ctx.direction = 'rtl';
-            ctx.fillStyle = ST[sk].c; rr(ctx, 92, mid + 8, 120, 40, 20); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.font = F(24); ctx.fillText(ST[sk].l, 152, mid + 37);
-            ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32);
-            var ty = ry + (r.hh - (r.l1.length * 40 + (r.sub ? 34 : 0))) / 2 + 30;
-            r.l1.forEach(function (ln, k) { ctx.fillText(ln, 782, ty + k * 40); });
-            if (r.sub) { ctx.fillStyle = '#5b7378'; ctx.font = F(24); ctx.fillText(r.sub, 782, ty + r.l1.length * 40 - 2); }
+            ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 22, 112, 44, 22); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.e.time, 148, mid + 9); ctx.direction = 'rtl';
+            ctx.fillStyle = ST[sk].c; rr(ctx, 214, mid - 20, 112, 40, 20); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.font = F(23); ctx.fillText(ST[sk].l, 270, mid + 8);
+            ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(31);
+            var ty = mid - (r.l1.length * 38) / 2 + 29;
+            r.l1.forEach(function (ln, k) { ctx.fillText(ln, 770, ty + k * 38); });
+            ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry + r.hh); ctx.lineTo(782, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
             ry += r.hh;
           });
         });
@@ -465,7 +483,10 @@
     var t = '*ليسته العمليات يوم ' + dayName(date) + '*\nالموافق ' + dmy(date) + '\n';
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
-      g.list.forEach(function (e) { t += e.time + ' - ' + e.op + ' (' + ST[stOf(e)].l + ')' + (e.dr ? ' - د. ' + e.dr.replace(/^د\.?\s*/, '') : '') + '\n'; });
+      byDoctor(g.list).forEach(function (d) {
+        t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
+        d.list.forEach(function (e) { t += e.time + ' - ' + e.op + ' (' + ST[stOf(e)].l + ')\n'; });
+      });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);
     return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nH.N.Endoscopy\nMR.Mohamed Taha';

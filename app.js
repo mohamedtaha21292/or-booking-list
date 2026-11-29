@@ -554,7 +554,6 @@
           ctx.fillStyle = '#fff'; rr(ctx, 58, y0, 759, cd.ch, 28); ctx.fill();
           ctx.textAlign = 'right'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(26); ctx.fillText((cd.g.small || 'غرفة العمليات') + (cd.cont ? ' (تابع)' : ''), 782, y0 + 46);
           ctx.fillStyle = '#123c42'; ctx.font = F(44); ctx.fillText(cd.g.room.name, 782, y0 + 92);
-          ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(34); ctx.fillText(cd.g.list.length + ' ', 92, y0 + 88);
           ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, y0 + 108); ctx.lineTo(782, y0 + 108); ctx.stroke();
           var ry = y0 + 118;
           cd.rows.forEach(function (r) {
@@ -562,7 +561,6 @@
               ctx.fillStyle = '#e1f0ef'; rr(ctx, 80, ry + 6, 722, 54, 16); ctx.fill();
               ctx.textAlign = 'right'; ctx.fillStyle = '#0f5a63'; ctx.font = F(32);
               ctx.fillText((r.d.name ? 'د. ' + r.d.name : 'بدون استشاري') + (r.cont ? ' (تابع)' : ''), 782, ry + 45);
-              ctx.textAlign = 'left'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(28); ctx.fillText(String(r.d.list.length), 104, ry + 44);
               ry += r.hh; return;
             }
             var mid = ry + r.hh / 2, sk = stOf(r.e);

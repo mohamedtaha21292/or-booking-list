@@ -588,8 +588,13 @@
           if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(27); ctx.fillText(tline, W / 2, totY + 117); }
         }
         ctx.textAlign = 'center'; ctx.direction = 'ltr';
-        ctx.fillStyle = '#ecc94b'; ctx.font = '700 34px Roboto, Arial, sans-serif'; ctx.fillText('H.N.Endoscopy', W / 2, H - 98);
-        ctx.fillStyle = '#fff'; ctx.font = '700 32px Roboto, Arial, sans-serif'; ctx.fillText('MR.Mohamed Taha', W / 2, H - 52);
+        ctx.font = '700 30px Roboto, Arial, sans-serif';
+        var cxL = W * 0.26, cxR = W * 0.74;
+        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2, H - 134); ctx.lineTo(W / 2, H - 36); ctx.stroke();
+        ctx.fillStyle = '#ecc94b'; ctx.fillText('Mr.Emad Eldin', cxL, H - 90);
+        ctx.fillStyle = '#fff'; ctx.fillText('Nursing supervisor.', cxL, H - 48);
+        ctx.fillStyle = '#ecc94b'; ctx.fillText('H.N.Endoscopy', cxR, H - 90);
+        ctx.fillStyle = '#fff'; ctx.fillText('MR.Mohamed Taha', cxR, H - 48);
         outs.push(c);
       });
       cb(outs, data, total);
@@ -606,7 +611,7 @@
       });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);
-    return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nH.N.Endoscopy\nMR.Mohamed Taha';
+    return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nH.N.Endoscopy\nMR.Mohamed Taha\n\nMr.Emad Eldin\nNursing supervisor.';
   }
 
   var sumDate = null;

@@ -356,7 +356,7 @@
       h('span', { class: 'tm' }, e.time),
       h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null, whyEl(e)),
       (k === 'done' || k === 'cancelled') ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
-      h('div', { class: 'sts' }, ['booked', 'postponed'].map(function (s) {
+      h('div', { class: 'sts two' }, ['booked', 'postponed'].map(function (s) {
         var on = s === k;
         return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s].c + ';border-color:' + ST[s].c + ';color:#fff' : 'color:' + ST[s].c, 'aria-label': ST[s].l, onclick: function (ev) { ev.stopPropagation(); if (s === k) return; setStatus(e, s, render); } }, svg(SI[s], 17), ST[s].l);
       })),

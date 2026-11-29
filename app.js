@@ -608,7 +608,7 @@
     dt.addEventListener('change', function () { if (dt.value) { sumDate = dt.value; render(); } });
     app.appendChild(dt);
     var chips = h('div', { class: 'chips' });
-    [['اليوم', todayStr()], ['أمس', (function () { var d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })()], ['غدا', (function () { var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })()]].forEach(function (c) {
+    [['أمس', (function () { var d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })()], ['اليوم', todayStr()], ['غدا', (function () { var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })()]].forEach(function (c) {
       chips.appendChild(h('button', { class: 'chip' + (sumDate === c[1] ? ' on' : ''), onclick: function () { sumDate = c[1]; render(); } }, c[0]));
     });
     app.appendChild(chips);

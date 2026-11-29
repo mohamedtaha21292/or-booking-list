@@ -364,6 +364,24 @@
     return inp;
   }
 
+  function drGroups(parent, list, showRoom, dayHead) {
+    var curD = null, curG = null, card = null;
+    list.forEach(function (e) {
+      if (e.date !== curD) { curD = e.date; curG = null; parent.appendChild(dayHead(e.date)); }
+      var g = e.dr || '';
+      if (curG === null || g !== curG) {
+        curG = g;
+        card = h('div', { class: 'gcard' }, h('div', { class: 'gh' }, g ? 'د. ' + drName(e) : 'بدون استشاري'));
+        parent.appendChild(card);
+      }
+      var k = stOf(e), room = roomOf(e.room);
+      card.appendChild(h('div', { class: 'gr', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+        e.time ? h('span', { class: 'tm' }, e.time) : null,
+        h('span', { class: 'tx' }, h('b', null, e.op), showRoom ? h('span', null, room.name) : null, whyEl(e)),
+        k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
+        e.sent ? null : h('span', { class: 'new' })));
+    });
+  }
   function roomPage(id) {
     var room = roomOf(id); if (!room) { go('#/rooms'); return; }
     app.appendChild(top(room.name, 'العمليات المسجلة بالتاريخ', '#/rooms'));
@@ -373,14 +391,9 @@
       holder.innerHTML = '';
       var list = all.filter(function (e) { return matches(e, q || ''); });
       if (!list.length) holder.appendChild(h('div', { class: 'empty' }, q ? 'لا توجد نتائج' : 'لا توجد عمليات مسجلة'));
-      var cur = '';
-      list.forEach(function (e) {
-        if (e.date !== cur) {
-          cur = e.date;
-          var day = list.filter(function (x) { return x.date === cur; });
-          holder.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur), h('small', null, day.length + ' عملية' + (stLine(day) ? ' · ' + stLine(day) : ''))));
-        }
-        holder.appendChild(entryRow(room, e, false));
+      drGroups(holder, list, false, function (d) {
+        var day = list.filter(function (x) { return x.date === d; });
+        return h('div', { class: 'dayh' }, dayName(d) + ' ' + dmy(d), h('small', null, day.length + ' عملية' + (stLine(day) ? ' · ' + stLine(day) : '')));
       });
     }
     if (all.length) app.appendChild(searchBox(draw));
@@ -397,6 +410,7 @@
     var td = todayStr();
     var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? e.date > td : e.date <= td) && (stOf(e) === 'booked' || (!future && e.date === td) || touched[e.id]); }).sort(sortE); list = grpDr(list);
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }
+    if (future) { drGroups(app, list, true, function (d) { return h('div', { class: 'dayh' }, dayName(d) + ' ' + dmy(d)); }); return; }
     var cur = '';
     list.forEach(function (e) {
       if (e.date !== cur) {

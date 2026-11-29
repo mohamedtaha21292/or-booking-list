@@ -68,7 +68,7 @@
   function roomOf(id) { return state.rooms.filter(function (r) { return r.id === id; })[0]; }
   function entriesOf(id) { return state.entries.filter(function (e) { return e.room === id; }); }
   function unsent(id) { return state.entries.filter(function (e) { return !e.sent && (!id || e.room === id); }).length; }
-  var ST = { booked: { l: 'محجوزة', c: '#2a6f97', bg: '#dcebf7' }, done: { l: 'تمت', c: '#1f9d55', bg: '#d9ecd6' }, cancelled: { l: 'ملغية', c: '#c0392b', bg: '#f8dcd8' }, postponed: { l: 'مؤجلة', c: '#c58a00', bg: '#fff0c2' } };
+  var ST = { booked: { l: 'حجز', c: '#2a6f97', bg: '#dcebf7' }, done: { l: 'تمت', c: '#1f9d55', bg: '#d9ecd6' }, cancelled: { l: 'ملغية', c: '#c0392b', bg: '#f8dcd8' }, postponed: { l: 'مؤجلة', c: '#c58a00', bg: '#fff0c2' } };
   var ST_KEYS = ['booked', 'done', 'cancelled', 'postponed'];
   function stOf(e) { return ST[e.status] ? e.status : 'booked'; }
   function stCounts(list) { var c = { booked: 0, done: 0, cancelled: 0, postponed: 0 }; list.forEach(function (e) { c[stOf(e)]++; }); return c; }
@@ -246,7 +246,7 @@
       var tm = h('input', { type: 'time', value: entry ? entry.time : nowTime() });
       var curSt = entry ? stOf(entry) : 'booked';
       var stRow = h('div', { class: 'stchips' });
-      function drawSt() { stRow.innerHTML = ''; ST_KEYS.forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
+      function drawSt() { stRow.innerHTML = ''; (entry ? ST_KEYS : ['booked', 'postponed']).forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));

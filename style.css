@@ -110,3 +110,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet input[type=date], .sheet input[type=time] { width: 100%; min-width: 0; max-width: 100%; padding: 6px 8px; font-size: 15px; -webkit-appearance: none; appearance: none; text-align: center; }
 .sheet { overflow-x: hidden; }
 .sheet input { max-width: 100%; }
+
+.sheet textarea.opbox { min-height: 130px; line-height: 1.6; resize: none; }
+.sheet > div { min-width: 0; }
+.sheet input[type=date], .sheet input[type=time] { display: block; box-sizing: border-box; }
+.scrim, .scrim * { box-sizing: border-box; }

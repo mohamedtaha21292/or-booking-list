@@ -72,8 +72,8 @@
   function stOf(e) { return ST[e.status] ? e.status : 'booked'; }
   function stCounts(list) { var c = { booked: 0, done: 0, cancelled: 0, postponed: 0 }; list.forEach(function (e) { c[stOf(e)]++; }); return c; }
   function stLine(list) { var c = stCounts(list); return ST_KEYS.filter(function (k) { return c[k]; }).map(function (k) { return ST[k].l + ' ' + c[k]; }).join(' · '); }
-  function matches(e, q) { q = q.trim().toLowerCase(); if (!q) return true; return (e.op + ' ' + e.cs + ' ' + e.dr).toLowerCase().indexOf(q) >= 0; }
-  function sortE(a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; }
+  function matches(e, q) { q = q.trim().toLowerCase(); if (!q) return true; return (e.op + ' ' + e.dr + ' ' + ST[stOf(e)].l).toLowerCase().indexOf(q) >= 0; }
+  function sortE(a, b) { var x = a.date + a.time, y = b.date + b.time; if (x !== y) return x < y ? -1 : 1; return (a.at || 0) - (b.at || 0); }
 
   var root = document.getElementById('root');
   var app = h('div', { class: 'app' });
@@ -221,8 +221,7 @@
 
   function entryForm(room, entry) {
     sheet(function (sh, close) {
-      var op = h('input', { value: entry ? entry.op : '', placeholder: 'مثال: استئصال المرارة', maxlength: 80 });
-      var cs = h('input', { value: entry ? entry.cs : '', placeholder: 'اسم الحالة أو المريض', maxlength: 80 });
+      var op = h('textarea', { class: 'opbox', placeholder: 'اكتب كل عملية في سطر\nمثال:\nاستئصال المرارة\nفتق إربي', maxlength: 600 }); op.value = entry ? entry.op : '';
       var dr = h('input', { value: entry ? entry.dr : '', placeholder: 'اسم الاستشاري (اختياري)', maxlength: 60 });
       var dt = h('input', { type: 'date', value: entry ? entry.date : (sessionStorage.getItem('or-lastdate') || todayStr()) });
       var tm = h('input', { type: 'time', value: entry ? entry.time : nowTime() });
@@ -231,17 +230,20 @@
       function drawSt() { stRow.innerHTML = ''; ST_KEYS.forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
-      sh.appendChild(h('div', null, h('label', null, 'اسم العملية'), op));
-      sh.appendChild(h('div', null, h('label', null, 'الحالة'), cs));
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
-      sh.appendChild(h('div', { class: 'two' }, h('div', null, h('label', null, 'التاريخ'), dt), h('div', null, h('label', null, 'الوقت'), tm)));
+      sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
+      sh.appendChild(h('div', null, h('label', null, 'الوقت'), tm));
       sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value || !tm.value) { toast('حدد التاريخ والوقت'); return; }
-        var o = { op: op.value.trim(), cs: cs.value.trim(), dr: dr.value.trim(), date: dt.value, time: tm.value, status: curSt };
-        if (entry) { for (var k in o) entry[k] = o[k]; entry.sent = false; }
-        else { o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now(); state.entries.push(o); }
+        var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        lines.forEach(function (line, i) {
+          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: tm.value, status: curSt };
+          if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.cs = ''; entry.sent = false; }
+          else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
+        });
         sessionStorage.setItem('or-lastdate', dt.value);
         save(); close(); render(); toast('تم الحفظ');
       } }, 'حفظ'));
@@ -261,7 +263,7 @@
     });
   }
   function entryRow(room, e, showRoom) {
-    var k = stOf(e), sub = [e.cs, e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
+    var k = stOf(e), sub = [e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
     if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
     return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
       h('span', { class: 'tm' }, e.time),
@@ -338,7 +340,7 @@
         var on = !!pSel[e.id], room = roomOf(e.room);
         holder.appendChild(h('div', { class: 'entry sel' + (on ? ' on' : ''), role: 'button', tabindex: 0, onclick: function () { if (pSel[e.id]) delete pSel[e.id]; else pSel[e.id] = 1; draw(); } },
           h('span', { class: 'ck' }, on ? svg('check', 20, '#fff') : null),
-          h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.time, e.cs].filter(Boolean).join(' · ')))));
+          h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')))));
       });
       drawBar();
     }
@@ -387,7 +389,7 @@
       data.forEach(function (g) {
         var rows = g.list.map(function (e) {
           var l1 = wrap(m, e.op, 560, 2);
-          var sub = [e.cs, e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
+          var sub = [e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
           return { e: e, l1: l1, sub: sub, hh: Math.max(104, 40 + l1.length * 40 + (sub ? 34 : 0)) };
         });
         var i = 0, first = true;
@@ -463,7 +465,7 @@
     var t = '*ليسته العمليات يوم ' + dayName(date) + '*\nالموافق ' + dmy(date) + '\n';
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
-      g.list.forEach(function (e) { t += e.time + ' - ' + e.op + ' (' + ST[stOf(e)].l + ')' + (e.cs ? ' - ' + e.cs : '') + (e.dr ? ' - د. ' + e.dr.replace(/^د\.?\s*/, '') : '') + '\n'; });
+      g.list.forEach(function (e) { t += e.time + ' - ' + e.op + ' (' + ST[stOf(e)].l + ')' + (e.dr ? ' - د. ' + e.dr.replace(/^د\.?\s*/, '') : '') + '\n'; });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);
     return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nH.N.Endoscopy\nMR.Mohamed Taha';

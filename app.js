@@ -249,7 +249,7 @@
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت'), tm));
-      if (entry) sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
+      
       sh.appendChild(whyBox);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }

@@ -182,3 +182,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wsig .wcol { display:flex; flex-direction:column; align-items:center; gap:6px; padding:0 4px; }
 .wsig .wcol + .wcol { border-left:1px solid rgba(255,255,255,.18); }
 .wsig .wcol b { font-family:Roboto, Arial, sans-serif; font-weight:700; font-size:14px; line-height:1.5; white-space:nowrap; text-align:center; }
+.sts.four { display:grid; grid-template-columns: 1fr 1fr 1fr auto; gap:6px; }
+.sts.four .stb { padding-inline:6px; font-size:13px; }

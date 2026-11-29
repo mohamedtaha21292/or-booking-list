@@ -249,7 +249,7 @@
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت'), tm));
-      sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
+      if (entry) sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
       sh.appendChild(whyBox);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
@@ -355,11 +355,7 @@
     return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
       h('span', { class: 'tm' }, e.time),
       h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null, whyEl(e)),
-      (k === 'done' || k === 'cancelled') ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
-      h('div', { class: 'sts two' }, ['booked', 'postponed'].map(function (s) {
-        var on = s === k;
-        return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s].c + ';border-color:' + ST[s].c + ';color:#fff' : 'color:' + ST[s].c, 'aria-label': ST[s].l, onclick: function (ev) { ev.stopPropagation(); if (s === k) return; setStatus(e, s, render); } }, svg(SI[s], 17), ST[s].l);
-      })),
+      (k !== 'booked') ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
       e.sent ? null : h('span', { class: 'new' }));
   }
   function searchBox(onInput) {
@@ -414,7 +410,7 @@
         h('span', { class: 'tm' }, e.time),
         h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
-        h('div', { class: 'sts three' }, ['cancelled', 'postponed'].map(function (s2) {
+        h('div', { class: 'sts four' }, ['done', 'cancelled', 'postponed'].map(function (s2) {
           var on = s2 === k;
           return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s2].c + ';border-color:' + ST[s2].c + ';color:#fff' : 'color:' + ST[s2].c, onclick: setS(s2) }, svg(SI[s2], 17), ST[s2].l);
         }).concat([h('button', { class: 'stb delb', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 17), 'حذف')]))));

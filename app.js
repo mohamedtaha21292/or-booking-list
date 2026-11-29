@@ -101,7 +101,7 @@
       h('h1', null, 'OR Booking list'),
       h('div', { class: 'wcard' },
         h('b', null, longDate(todayStr())),
-        h('span', null, 'سجل العمليات والحالات · وحدة المناظير — مستشفى العربي'),
+        h('span', null, 'سجل العمليات'),
         h('button', { class: 'wbtn', onclick: function () { sessionStorage.setItem('or-in', '1'); go('#/rooms'); } }, 'دخول')),
       h('div', { class: 'wnote' }, 'بياناتك محفوظة على جهازك فقط — بدون حسابات.'),
       h('div', { class: 'wfoot' }, h('small', null, 'H.N. Endoscopy'), h('div', null, h('small', null, 'DESIGNED BY'), h('b', null, 'Mr. Mohamed Taha')))));

@@ -169,3 +169,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sts.three { display:grid; grid-template-columns: 1fr 1fr auto; gap:8px; }
 .stb.delb { color:#6b7b7e; padding-inline: 14px; }
 .delx { border:0; background:#f1f4f4; color:#c0392b; width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex:none; margin-inline-start:6px; }
+.welcome .wfoot div { flex: 1; min-width: 0; }
+.welcome .wfoot div b, .welcome .wfoot div em { display: block; font-family: Roboto, Arial, sans-serif; font-style: normal; font-weight: 700; font-size: 16px; line-height: 1.35; white-space: normal; opacity: 1; margin-top: 3px; }

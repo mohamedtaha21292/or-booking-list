@@ -143,3 +143,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mtile .mn { font-size: 30px; line-height: 1.1; }
 .mtile .mt { font-size: 14px; white-space: nowrap; }
 .mtile.new::after { content: ''; position: absolute; top: 8px; left: 8px; width: 10px; height: 10px; border-radius: 50%; background: #d93f32; }
+
+.entry .rs { flex: none; padding: 5px 12px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+.entry .sts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }

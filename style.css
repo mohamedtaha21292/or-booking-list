@@ -77,3 +77,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .welcome .wfoot div b { font-size: 19px; font-family: Roboto, Arial, sans-serif; }
 .welcome h1.ar { font-family: Cairo, sans-serif; font-size: 30px; color: #2f6b66; }
 .preview { width: 100%; border-radius: 16px; box-shadow: 0 4px 16px rgba(12,74,82,.25); display: block; margin: 8px 0; }
+.search { width: 100%; min-height: 48px; margin: 0 0 10px; padding: 8px 14px; border: 1.5px solid #c4dddc; border-radius: 16px; background: #fff; font-size: 16px; font-weight: 700; color: #123c42; font-family: inherit; }
+.search:focus { outline: 0; border-color: #0f5a63; }
+.stp { flex: none; padding: 4px 10px; border-radius: 10px; font-size: 12px; }
+.stchips { display: flex; gap: 8px; }
+.stchip { flex: 1; min-height: 48px; border: 1.5px solid #c4dddc; border-radius: 14px; background: #f7fbfb; color: #2a5a60; font-size: 16px; }
+.strow { display: flex; gap: 5px; margin-top: 2px; direction: ltr; }
+.sti { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 10px; font-size: 14px; background: #eef3f3; color: #9db0b2; }
+.sti.z svg { opacity: .6; }
+.hstrip { flex: 1; justify-content: flex-start; margin: 0; gap: 6px; direction: rtl; }
+.hstrip .sti { font-size: 16px; padding: 6px 10px; }
+.two input { min-width: 0; padding-inline: 8px; font-size: 16px; }

@@ -11,6 +11,9 @@
     door: '<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>',
     plus: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
     dots: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     back: '<path d="m9 6 6 6-6 6"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
@@ -63,6 +66,12 @@
   function roomOf(id) { return state.rooms.filter(function (r) { return r.id === id; })[0]; }
   function entriesOf(id) { return state.entries.filter(function (e) { return e.room === id; }); }
   function unsent(id) { return state.entries.filter(function (e) { return !e.sent && (!id || e.room === id); }).length; }
+  var ST = { done: { l: 'تمت', c: '#1f9d55', bg: '#d9ecd6' }, cancelled: { l: 'ملغية', c: '#c0392b', bg: '#f8dcd8' }, postponed: { l: 'مؤجلة', c: '#c58a00', bg: '#fff0c2' } };
+  var ST_KEYS = ['done', 'cancelled', 'postponed'];
+  function stOf(e) { return ST[e.status] ? e.status : 'done'; }
+  function stCounts(list) { var c = { done: 0, cancelled: 0, postponed: 0 }; list.forEach(function (e) { c[stOf(e)]++; }); return c; }
+  function stLine(list) { var c = stCounts(list); return ST_KEYS.filter(function (k) { return c[k]; }).map(function (k) { return ST[k].l + ' ' + c[k]; }).join(' · '); }
+  function matches(e, q) { q = q.trim().toLowerCase(); if (!q) return true; return (e.op + ' ' + e.cs + ' ' + e.dr).toLowerCase().indexOf(q) >= 0; }
   function sortE(a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; }
 
   var root = document.getElementById('root');
@@ -70,6 +79,7 @@
   root.appendChild(app);
   var toastT;
   function toast(msg) {
+    var old = document.querySelectorAll('.toast'); for (var i = 0; i < old.length; i++) old[i].remove();
     var t = h('div', { class: 'toast' }, msg); document.body.appendChild(t);
     clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 2400);
   }
@@ -92,7 +102,7 @@
   function top(title, sub, backHash, iconName) {
     return h('div', { class: 'top' },
       backHash ? h('button', { class: 'back', onclick: function () { go(backHash); }, 'aria-label': 'رجوع' }, svg('back', 24)) : h('span', { class: 'ico' }, svg(iconName || 'door', 30)),
-      h('h1', null, title), sub ? h('small', null, sub) : null);
+      h('h1', null, title), sub ? (typeof sub === 'string' ? h('small', null, sub) : sub) : null);
   }
 
   function welcome() {
@@ -136,13 +146,36 @@
     });
   }
 
+  function statusRow(list) {
+    var c = stCounts(list), ic = { done: 'check', cancelled: 'x', postponed: 'clock' };
+    var row = h('div', { class: 'strow' });
+    ST_KEYS.forEach(function (k) {
+      row.appendChild(h('span', { class: 'sti' + (c[k] ? '' : ' z'), style: c[k] ? 'background:' + ST[k].bg + ';color:' + ST[k].c : '', title: ST[k].l }, svg(ic[k], 15), String(c[k])));
+    });
+    return row;
+  }
+
   function rooms() {
     var n = unsent();
-    app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
+    var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
+    var hs = statusRow(tdAll); hs.className += ' hstrip';
+    app.appendChild(top('الغرف', hs, null, 'door'));
     app.appendChild(h('button', { class: 'btn sumbtn', onclick: function () { go('#/summary'); } },
       h('span', { class: 'st' }, svg('image', 24), 'ملخص اليوم للإرسال واتساب'),
       h('span', { class: 'n' + (n ? '' : ' zero') }, n ? n + ' جديد' : '0')));
     var g = h('div', { class: 'grid' });
+    var res = h('div');
+    var rest = h('div');
+    app.appendChild(searchBox(function (q) {
+      q = q.trim(); res.innerHTML = '';
+      rest.style.display = q ? 'none' : '';
+      if (!q) return;
+      var found = state.entries.filter(function (e) { return matches(e, q) && roomOf(e.room); }).sort(sortE).reverse();
+      if (!found.length) res.appendChild(h('div', { class: 'empty' }, 'لا توجد نتائج'));
+      found.forEach(function (e) { res.appendChild(entryRow(roomOf(e.room), e, true)); });
+    }));
+    app.appendChild(res);
+    app.appendChild(rest);
     state.rooms.forEach(function (r, i) {
       var all = entriesOf(r.id), td = all.filter(function (e) { return e.date === todayStr(); }).length, nu = unsent(r.id);
       g.appendChild(h('div', { class: 'card', role: 'button', tabindex: 0, onclick: function () { go('#/room/' + r.id); } },
@@ -150,11 +183,12 @@
         nu ? h('span', { class: 'badge' }, nu) : null,
         h('span', { class: 'ci' }, svg(ROOM_ICONS[i % ROOM_ICONS.length], 28)),
         h('b', null, r.name),
-        h('small', null, 'اليوم: ' + td + ' · الكل: ' + all.length)));
+        h('small', null, 'اليوم: ' + td + ' · الكل: ' + all.length),
+        statusRow(all.filter(function (e) { return e.date === todayStr(); }))));
     });
     g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
-    app.appendChild(g);
+    rest.appendChild(g);
     app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
       h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع')));
@@ -187,15 +221,20 @@
       var dr = h('input', { value: entry ? entry.dr : '', placeholder: 'اسم الاستشاري (اختياري)', maxlength: 60 });
       var dt = h('input', { type: 'date', value: entry ? entry.date : (sessionStorage.getItem('or-lastdate') || todayStr()) });
       var tm = h('input', { type: 'time', value: entry ? entry.time : nowTime() });
+      var curSt = entry ? stOf(entry) : 'done';
+      var stRow = h('div', { class: 'stchips' });
+      function drawSt() { stRow.innerHTML = ''; ST_KEYS.forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
+      drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
       sh.appendChild(h('div', null, h('label', null, 'اسم العملية'), op));
       sh.appendChild(h('div', null, h('label', null, 'الحالة'), cs));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
       sh.appendChild(h('div', { class: 'two' }, h('div', null, h('label', null, 'التاريخ'), dt), h('div', null, h('label', null, 'الوقت'), tm)));
+      sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value || !tm.value) { toast('حدد التاريخ والوقت'); return; }
-        var o = { op: op.value.trim(), cs: cs.value.trim(), dr: dr.value.trim(), date: dt.value, time: tm.value };
+        var o = { op: op.value.trim(), cs: cs.value.trim(), dr: dr.value.trim(), date: dt.value, time: tm.value, status: curSt };
         if (entry) { for (var k in o) entry[k] = o[k]; entry.sent = false; }
         else { o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now(); state.entries.push(o); }
         sessionStorage.setItem('or-lastdate', dt.value);
@@ -208,23 +247,42 @@
     });
   }
 
+  function entryRow(room, e, showRoom) {
+    var k = stOf(e), sub = [e.cs, e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
+    if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
+    return h('button', { class: 'entry', onclick: function () { entryForm(room, e); } },
+      h('span', { class: 'tm' }, e.time),
+      h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null),
+      h('span', { class: 'stp', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, ST[k].l),
+      e.sent ? null : h('span', { class: 'new' }));
+  }
+  function searchBox(onInput) {
+    var inp = h('input', { class: 'search', type: 'search', placeholder: 'بحث باسم الحالة أو العملية', 'aria-label': 'بحث' });
+    inp.addEventListener('input', function () { onInput(inp.value); });
+    return inp;
+  }
+
   function roomPage(id) {
     var room = roomOf(id); if (!room) { go('#/rooms'); return; }
     app.appendChild(top(room.name, 'العمليات المسجلة بالتاريخ والوقت', '#/rooms'));
-    var list = entriesOf(id).sort(sortE).reverse();
-    if (!list.length) app.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات مسجلة'));
-    var cur = '';
-    list.forEach(function (e) {
-      if (e.date !== cur) {
-        cur = e.date;
-        var cnt = list.filter(function (x) { return x.date === cur; }).length;
-        app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur), h('small', null, cnt + ' عملية')));
-      }
-      app.appendChild(h('button', { class: 'entry', onclick: function () { entryForm(room, e); } },
-        h('span', { class: 'tm' }, e.time),
-        h('span', { class: 'tx' }, h('b', null, e.op), (e.cs || e.dr) ? h('span', null, [e.cs, e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ')) : null),
-        e.sent ? null : h('span', { class: 'new' })));
-    });
+    var all = entriesOf(id).sort(sortE).reverse();
+    var holder = h('div');
+    function draw(q) {
+      holder.innerHTML = '';
+      var list = all.filter(function (e) { return matches(e, q || ''); });
+      if (!list.length) holder.appendChild(h('div', { class: 'empty' }, q ? 'لا توجد نتائج' : 'لا توجد عمليات مسجلة'));
+      var cur = '';
+      list.forEach(function (e) {
+        if (e.date !== cur) {
+          cur = e.date;
+          var day = list.filter(function (x) { return x.date === cur; });
+          holder.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur), h('small', null, day.length + ' عملية' + (stLine(day) ? ' · ' + stLine(day) : ''))));
+        }
+        holder.appendChild(entryRow(room, e, false));
+      });
+    }
+    if (all.length) app.appendChild(searchBox(draw));
+    app.appendChild(holder); draw('');
     app.appendChild(h('div', { class: 'fab' }, h('button', { class: 'btn', onclick: function () { entryForm(room, null); } }, svg('plus', 22), 'تسجيل عملية')));
   }
 
@@ -266,13 +324,13 @@
         var rows = g.list.map(function (e) {
           var l1 = wrap(ctx, e.op, 560, 2);
           var sub = [e.cs, e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
-          return { e: e, l1: l1, sub: sub, hh: 40 + l1.length * 40 + (sub ? 34 : 0) };
+          return { e: e, l1: l1, sub: sub, hh: Math.max(122, 40 + l1.length * 40 + (sub ? 34 : 0)) };
         });
         var ch = 110 + rows.reduce(function (s, r) { return s + r.hh; }, 0) + 20;
         plan.push({ g: g, rows: rows, y: y, ch: ch }); y += ch + 28;
       });
       var total = data.reduce(function (s, g) { return s + g.list.length; }, 0);
-      var totY = y + 4, H = Math.max(1313, totY + 96 + 40 + 190);
+      var tline = stLine(data.reduce(function (a, g) { return a.concat(g.list); }, [])); var barH = tline ? 140 : 96; var totY = y + 4, H = Math.max(1313, totY + barH + 40 + 190);
       var gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#14606a'); gr.addColorStop(1, '#2a8a8c');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(8,60,66,.55)'; ctx.fillRect(0, 0, W, 205);
@@ -294,19 +352,23 @@
         p.rows.forEach(function (r, i) {
           if (i) { ctx.setLineDash([6, 6]); ctx.strokeStyle = '#cfe0e0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry); ctx.lineTo(782, ry); ctx.stroke(); ctx.setLineDash([]); }
           var mid = ry + r.hh / 2;
-          ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 26, 120, 52, 26); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(28); ctx.fillText(r.e.time, 152, mid + 10); ctx.direction = 'rtl';
+          var sk = stOf(r.e);
+          ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 46, 120, 48, 24); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(27); ctx.fillText(r.e.time, 152, mid - 11); ctx.direction = 'rtl';
+          ctx.fillStyle = ST[sk].c; rr(ctx, 92, mid + 8, 120, 40, 20); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = F(24); ctx.fillText(ST[sk].l, 152, mid + 37);
           ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32);
-          var ty = ry + 44 + (r.sub ? 0 : 6) ;
+          var ty = ry + (r.hh - (r.l1.length * 40 + (r.sub ? 34 : 0))) / 2 + 30;
           r.l1.forEach(function (ln, k) { ctx.fillText(ln, 782, ty + k * 40); });
           if (r.sub) { ctx.fillStyle = '#5b7378'; ctx.font = F(24); ctx.fillText(r.sub, 782, ty + r.l1.length * 40 - 2); }
           ry += r.hh;
         });
       });
-      ctx.fillStyle = '#0d4a52'; rr(ctx, 58, totY, 759, 96, 26); ctx.fill();
+      ctx.fillStyle = '#0d4a52'; rr(ctx, 58, totY, 759, barH, 26); ctx.fill();
       ctx.strokeStyle = '#d9b73b'; ctx.lineWidth = 3; ctx.stroke();
       ctx.textAlign = 'right'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(30); ctx.fillText('إجمالي العمليات', 782, totY + 60);
       ctx.textAlign = 'left'; ctx.fillStyle = '#ecc94b'; ctx.font = F(40); ctx.fillText('عمليات ' + total, 92, totY + 63);
+      if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(27); ctx.fillText(tline, W / 2, totY + 117); }
       ctx.textAlign = 'center'; ctx.direction = 'ltr';
       ctx.fillStyle = '#ecc94b'; ctx.font = '700 34px Roboto, Arial, sans-serif'; ctx.fillText('H.N.Endoscopy', W / 2, H - 98);
       ctx.fillStyle = '#fff'; ctx.font = '700 32px Roboto, Arial, sans-serif'; ctx.fillText('MR.Mohamed Taha', W / 2, H - 52);
@@ -320,9 +382,10 @@
     var t = '*ليسته العمليات يوم ' + dayName(date) + '*\nالموافق ' + dmy(date) + '\n';
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
-      g.list.forEach(function (e) { t += e.time + ' - ' + e.op + (e.cs ? ' - ' + e.cs : '') + (e.dr ? ' - د. ' + e.dr.replace(/^د\.?\s*/, '') : '') + '\n'; });
+      g.list.forEach(function (e) { t += e.time + ' - ' + e.op + (stOf(e) !== 'done' ? ' (' + ST[stOf(e)].l + ')' : '') + (e.cs ? ' - ' + e.cs : '') + (e.dr ? ' - د. ' + e.dr.replace(/^د\.?\s*/, '') : '') + '\n'; });
     });
-    return t + '\nإجمالي العمليات: ' + total + '\n\nH.N.Endoscopy\nMR.Mohamed Taha';
+    var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);
+    return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nH.N.Endoscopy\nMR.Mohamed Taha';
   }
 
   var sumDate = null;

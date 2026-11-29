@@ -178,7 +178,7 @@
         h('span', { class: 'ml' }, svg(icon, 22)), h('span', { class: 'mn' }, String(count)), h('span', { class: 'mt' }, label));
     }
     app.appendChild(h('div', { class: 'mrow' },
-      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'ليسته اليوم', ntoday, function () { go('#/pending'); }),
+      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'OR list', ntoday, function () { go('#/pending'); }),
       mt(nfut ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'حجز مسبق', nfut, function () { go('#/upcoming'); }),
       mt('', 'background:' + ST.done.bg + ';color:' + ST.done.c, 'check', 'تمت', ndone, function () { go('#/done'); }),
       mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
@@ -297,7 +297,7 @@
     var L = listData(st);
     if (!L.total) { toast('مفيش حالات'); return; }
     sheet(function (sh, close) {
-      sh.appendChild(h('h2', null, st === 'today' ? 'ليسته اليوم' : L.title));
+      sh.appendChild(h('h2', null, st === 'today' ? 'OR list' : L.title));
       var holder = h('div', null, h('div', { class: 'empty' }, 'جاري التجهيز...'));
       sh.appendChild(holder);
       var go3 = function () { drawSummary(null, function (canvases, data, total) {
@@ -395,7 +395,7 @@
   var PL = { done: 'تمت', cancelled: 'اتلغت', postponed: 'اتأجلت' };
   function upcomingPage() { pendingPage(true); }
   function pendingPage(future) {
-    app.appendChild(top(future ? 'حجز مسبق' : 'ليسته اليوم', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
+    app.appendChild(top(future ? 'حجز مسبق' : 'OR list', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
     if (!future) app.appendChild(shareBtns('today'));
     var td = todayStr();
     var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? e.date > td : e.date <= td) && (stOf(e) === 'booked' || (!future && e.date === td) || touched[e.id]); }).sort(sortE);

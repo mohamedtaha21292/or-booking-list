@@ -1,4 +1,4 @@
-const CACHE = 'or-booking-v29';
+const CACHE = 'or-booking-v30';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './style.css', './app.js'])).catch(() => {}).then(() => self.skipWaiting()));
 });

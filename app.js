@@ -164,6 +164,7 @@
     var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
     app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
     var td0 = todayStr();
+    var ndone = state.entries.filter(function (e) { return stOf(e) === 'done' && roomOf(e.room); }).length;
     var ncan = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).length;
     var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date <= td0; }).length;
     var nfut = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date > td0; }).length;
@@ -174,6 +175,7 @@
     app.appendChild(h('div', { class: 'mrow' },
       mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'الليسته اليوميه', npend, function () { go('#/pending'); }),
       mt(nfut ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'حجز مسبق', nfut, function () { go('#/upcoming'); }),
+      mt('', 'background:' + ST.done.bg + ';color:' + ST.done.c, 'check', 'تمت', ndone, function () { go('#/done'); }),
       mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
       mt('', 'background:' + ST.cancelled.bg + ';color:' + ST.cancelled.c, 'x', 'الملغية', ncan, function () { go('#/cancelled'); })));
     app.appendChild(h('button', { class: 'btn green sumbtn', onclick: function () { go('#/summary'); } }, svg('send', 22), 'ابعت الملخص على الواتساب', n ? h('span', { class: 'sbadge' }, String(n)) : null));
@@ -282,7 +284,7 @@
   function listData(st) {
     var l = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE), out = [], m = {};
     l.forEach(function (e) { if (!m[e.date]) { m[e.date] = { room: { name: dayName(e.date) + ' ' + dmy(e.date) }, small: 'التاريخ', byDate: true, list: [] }; out.push(m[e.date]); } m[e.date].list.push(e); });
-    return { data: out, total: l.length, title: st === 'cancelled' ? 'العمليات الملغية' : 'العمليات المؤجلة', sub: l.length ? (l[0].date === l[l.length - 1].date ? dmy(l[0].date) : 'من ' + dmy(l[0].date) + ' إلى ' + dmy(l[l.length - 1].date)) : '' };
+    return { data: out, total: l.length, title: st === 'cancelled' ? 'العمليات الملغية' : st === 'done' ? 'العمليات التي تمت' : 'العمليات المؤجلة', sub: l.length ? (l[0].date === l[l.length - 1].date ? dmy(l[0].date) : 'من ' + dmy(l[0].date) + ' إلى ' + dmy(l[l.length - 1].date)) : '' };
   }
   function listShare(st) {
     var L = listData(st);
@@ -313,20 +315,23 @@
   function shareBtns(st) {
     return h('div', { class: 'row2', style: 'margin:0 0 10px' }, h('button', { class: 'btn green', onclick: function () { listShare(st); } }, svg('send', 20), 'ابعت القائمة واتساب'));
   }
-  function cancelledPage() {
-    app.appendChild(top('الملغية', 'كل العمليات الملغية', '#/rooms'));
-    var list = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).sort(sortE);
-    if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'لا توجد عمليات ملغية')); return; }
-    app.appendChild(shareBtns('cancelled'));
+  function statusListPage(st, title, hint, empty) {
+    app.appendChild(top(title, hint, '#/rooms'));
+    var list = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE);
+    if (!list.length) { app.appendChild(h('div', { class: 'empty' }, empty)); return; }
+    app.appendChild(shareBtns(st));
+    if (st === 'done') list.reverse();
     var cur = '';
     list.forEach(function (e) {
       if (e.date !== cur) { cur = e.date; app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur))); }
       var room = roomOf(e.room);
-      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST.cancelled.c, role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
         h('span', { class: 'tm' }, e.time),
         h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e))));
     });
   }
+  function cancelledPage() { statusListPage('cancelled', 'الملغية', 'كل العمليات الملغية', 'لا توجد عمليات ملغية'); }
+  function donePage() { statusListPage('done', 'تمت', 'كل العمليات اللي تمت', 'لا توجد عمليات تمت'); }
 
   function quickStatus(e) {
     sheet(function (sh, close) {
@@ -647,7 +652,13 @@
     }); });
   }
 
+  function autoDone() {
+    var td = todayStr(), ch = false;
+    state.entries.forEach(function (e) { if (stOf(e) === 'booked' && e.date < td) { e.status = 'done'; ch = true; } });
+    if (ch) save();
+  }
   function render() {
+    autoDone();
     app.innerHTML = '';
     Array.prototype.forEach.call(document.querySelectorAll('.scrim'), function (s) { s.remove(); });
     window.scrollTo(0, 0);
@@ -656,6 +667,7 @@
     if (hsh === '#/summary') return summary();
     if (hsh === '#/postponed') return postponedPage();
     if (hsh === '#/cancelled') return cancelledPage();
+    if (hsh === '#/done') return donePage();
     if (hsh === '#/pending') return pendingPage();
     if (hsh === '#/upcoming') return upcomingPage();
     if (hsh === '#/rooms') return rooms();

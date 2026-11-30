@@ -524,113 +524,117 @@
     list.forEach(function (e) { var k = drName(e); if (!map[k]) { map[k] = { name: k, list: [] }; order.push(map[k]); } map[k].list.push(e); });
     return order;
   }
-  var MAXH = 2300, HEAD = 340, FOOT = 190;
+  var MAXH = 2500;
   function drawSummary(date, cb, opt) {
-    var data = opt ? opt.data : dayData(date), W = 875;
+    var data = opt ? opt.data : dayData(date), W = 1000, M = 28, GAP = 24, CW = (W - 2 * M - GAP) / 2, HEADH = 96, TITH = 92, FOOTH = 100;
     var logo = new Image();
     function go2() {
       var m = document.createElement('canvas').getContext('2d');
       m.direction = 'rtl';
       var F = function (s) { return '700 ' + s + 'px Cairo, "Noto Sans Arabic", sans-serif'; };
-      m.font = F(32);
       var allList = data.reduce(function (a, g) { return a.concat(g.list); }, []);
-      var total = allList.length, tline = stLine(allList), barH = tline ? 140 : 96;
-      var limit = MAXH - HEAD - FOOT;
-      // layout into pages
-      var pages = [{ cards: [], y: 52 }], pg = pages[0];
-      function newPage() { pg = { cards: [], y: 52 }; pages.push(pg); }
-      data.forEach(function (g) {
-        var items = [];
+      var total = allList.length, tline = stLine(allList), BARH = 70;
+      var compact = !!(opt && opt.compact);
+      // build room cards with measured rows
+      var cards = data.map(function (g) {
+        var rows = [], hh = 62;
         byDoctor(g.list).forEach(function (d) {
-          if (opt && opt.compact) { items.push({ t: 'c', d: d, g: g, tm: earliest(d.list), hh: 76 }); return; }
-          items.push({ t: 'h', d: d, hh: 66 });
-          d.list.forEach(function (e) { var l1 = wrap(m, e.op, e.time ? 400 : (stOf(e) === 'booked' ? 640 : 520), 2); var wy = (e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? wrap(m, 'السبب: ' + e.why, 560, 2) : []; items.push({ t: 'r', d: d, e: e, l1: l1, wy: wy, g: g, hh: Math.max(72, 28 + l1.length * 38 + wy.length * 34) }); });
+          if (compact) { rows.push({ t: 'c', d: d, tm: earliest(d.list), hh: 58 }); hh += 58; return; }
+          rows.push({ t: 'h', d: d, hh: 44 }); hh += 44;
+          d.list.forEach(function (e) {
+            var sk = stOf(e), chip = g.byDate ? roomOf(e.room).name : (sk !== 'booked' ? ST[sk].l : ''), hasTm = !!e.time;
+            var maxW = CW - 28 - (chip ? 104 : 0) - (hasTm ? 92 : 0);
+            m.font = F(27);
+            var l1 = wrap(m, e.op, maxW, 3);
+            m.font = F(22);
+            var wy = (e.why && sk !== 'booked' && sk !== 'done') ? wrap(m, 'السبب: ' + e.why, CW - 28, 2) : [];
+            var rh = Math.max(50, 16 + l1.length * 34 + wy.length * 28);
+            rows.push({ t: 'r', e: e, sk: sk, chip: chip, hasTm: hasTm, l1: l1, wy: wy, hh: rh }); hh += rh;
+          });
         });
-        var i = 0, first = true;
-        while (i < items.length) {
-          var card = { g: g, rows: [], cont: !first, y: pg.y }, h0 = 110 + 20;
-          if (pg.y + h0 + items[i].hh + (items[i].t === 'r' ? 66 : 0) > limit && pg.cards.length) { newPage(); card.y = pg.y; }
-          var used = h0;
-          if (items[i].t === 'r') { var hd = { t: 'h', d: items[i].d, hh: 66, cont: true }; card.rows.push(hd); used += hd.hh; }
-          while (i < items.length && (card.rows.length === 0 || card.y + used + items[i].hh + (items[i].t === 'h' ? 72 : 0) <= limit)) { card.rows.push(items[i]); used += items[i].hh; i++; }
-          card.ch = used + 8; pg.cards.push(card); pg.y = card.y + card.ch + 28; first = false;
-          if (i < items.length) newPage();
-        }
+        return { g: g, rows: rows, ch: hh + 10 };
       });
-      if (pg.y - 28 + 4 + barH > limit && pg.cards.length) newPage();
-      var last = pages[pages.length - 1]; last.bar = true; last.barY = last.y - 28 + 32;
+      // pages: place each card in the shorter column
+      var LIM = MAXH - HEADH - TITH - FOOTH - BARH - 40;
+      var pages = [], pg = null;
+      function newPage() { pg = { cards: [], cy: [0, 0] }; pages.push(pg); }
+      newPage();
+      cards.forEach(function (cd) {
+        var c = pg.cy[0] <= pg.cy[1] ? 0 : 1;
+        if (pg.cy[c] + cd.ch > LIM && pg.cards.length) { newPage(); c = 0; }
+        cd.col = c; cd.y = pg.cy[c]; pg.cards.push(cd); pg.cy[c] += cd.ch + 14;
+      });
       var outs = [];
       pages.forEach(function (p, pi) {
-        var endY = p.bar ? p.barY + barH : (p.y - 28);
-        var H = Math.max(1313, HEAD + endY + 40 + FOOT - 52 + 52 - 52 + 0);
-        H = Math.max(1313, endY + HEAD + 40 + FOOT - 0);
+        var isLast = pi === pages.length - 1;
+        var body = Math.max(p.cy[0], p.cy[1]);
+        var H = HEADH + TITH + 20 + Math.max(body, 120) + (isLast ? BARH + 16 : 0) + 30 + FOOTH;
         var c = document.createElement('canvas'), ctx = c.getContext('2d'); c.width = W; c.height = H;
         ctx.direction = 'rtl'; ctx.textBaseline = 'alphabetic';
         var gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#14606a'); gr.addColorStop(1, '#2a8a8c');
         ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = 'rgba(8,60,66,.55)'; ctx.fillRect(0, 0, W, 205);
-        if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 52, 50, 165, 107);
-        ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = F(52); ctx.fillText('مستشفى العربى', 822, 98);
-        ctx.fillStyle = '#bfe3df'; ctx.font = F(26); ctx.fillText('قسم العمليات · Operating Department', 822, 142);
+        ctx.fillStyle = 'rgba(8,60,66,.55)'; ctx.fillRect(0, 0, W, HEADH);
+        if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 34, 17, 98, 63);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = F(38); ctx.fillText('مستشفى العربى', W - 40, 50);
+        ctx.fillStyle = '#bfe3df'; ctx.font = F(20); ctx.fillText('قسم العمليات · Operating Department', W - 40, 80);
         var gg = ctx.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#c9a227'); gg.addColorStop(1, '#ecc94b');
-        ctx.fillStyle = gg; ctx.fillRect(0, 205, W, 135);
-        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(54); ctx.fillText(opt ? opt.title : 'ليسته العمليات يوم ' + dayName(date), W / 2, 275);
-        ctx.font = F(30); ctx.fillText((opt ? opt.sub : 'الموافق ' + dmy(date)) + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, 322);
-        if (!p.cards.length && !data.length) { ctx.fillStyle = '#fff'; ctx.font = F(34); ctx.fillText('لا توجد عمليات مسجلة في هذا اليوم', W / 2, 470); }
+        ctx.fillStyle = gg; ctx.fillRect(0, HEADH, W, TITH);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(38); ctx.fillText(opt ? opt.title : 'ليسته العمليات يوم ' + dayName(date), W / 2, HEADH + 42);
+        ctx.font = F(24); ctx.fillText((opt ? opt.sub : 'الموافق ' + dmy(date)) + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, HEADH + 76);
+        var top0 = HEADH + TITH + 20;
+        if (!p.cards.length) { ctx.fillStyle = '#fff'; ctx.font = F(30); ctx.fillText('لا توجد عمليات مسجلة في هذا اليوم', W / 2, top0 + 60); }
         p.cards.forEach(function (cd) {
-          var y0 = HEAD + cd.y;
-          ctx.fillStyle = '#fff'; rr(ctx, 58, y0, 759, cd.ch, 28); ctx.fill();
-          ctx.textAlign = 'right'; ctx.fillStyle = '#2b8c8a'; ctx.font = F(26); ctx.fillText((cd.g.small || 'غرفة العمليات') + (cd.cont ? ' (تابع)' : ''), 782, y0 + 46);
-          ctx.fillStyle = '#123c42'; ctx.font = F(44); ctx.fillText(cd.g.room.name, 782, y0 + 92);
-          ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, y0 + 108); ctx.lineTo(782, y0 + 108); ctx.stroke();
-          var ry = y0 + 118;
+          var cx = cd.col === 0 ? W - M - CW : M, y0 = top0 + cd.y, R = cx + CW - 14, L = cx + 14;
+          ctx.fillStyle = '#fff'; rr(ctx, cx, y0, CW, cd.ch, 22); ctx.fill();
+          ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(34); ctx.fillText(cd.g.room.name, R, y0 + 42);
+          ctx.strokeStyle = '#2b8c8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(L, y0 + 54); ctx.lineTo(R, y0 + 54); ctx.stroke();
+          var ry = y0 + 62;
           cd.rows.forEach(function (r) {
             if (r.t === 'h') {
-              ctx.fillStyle = '#e1f0ef'; rr(ctx, 80, ry + 6, 722, 54, 16); ctx.fill();
-              ctx.textAlign = 'right'; ctx.fillStyle = '#0f5a63'; ctx.font = F(32);
-              ctx.fillText((r.d.name ? 'د. ' + r.d.name : 'بدون استشاري') + (r.cont ? ' (تابع)' : ''), 782, ry + 45);
+              ctx.fillStyle = '#e1f0ef'; rr(ctx, cx + 8, ry + 3, CW - 16, 38, 12); ctx.fill();
+              ctx.textAlign = 'right'; ctx.fillStyle = '#0f5a63'; ctx.font = F(26);
+              ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', R - 4, ry + 31);
               ry += r.hh; return;
             }
+            var mid = ry + r.hh / 2;
             if (r.t === 'c') {
-              var cm = ry + r.hh / 2;
-              if (r.tm) { ctx.fillStyle = '#1b6f78'; rr(ctx, 92, cm - 22, 112, 44, 22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.tm, 148, cm + 9); ctx.direction = 'rtl'; }
-              ctx.fillStyle = '#e1f0ef'; rr(ctx, 214, cm - 20, 150, 40, 20); ctx.fill(); ctx.fillStyle = '#0f5a63'; ctx.textAlign = 'center'; ctx.font = F(24); ctx.fillText(nCases(r.d.list.length), 289, cm + 8);
-              ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32); ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', 770, cm + 11);
-              ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry + r.hh); ctx.lineTo(782, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
-              ry += r.hh; return;
+              var lx = L;
+              if (r.tm) { ctx.fillStyle = '#1b6f78'; rr(ctx, lx, mid - 18, 84, 36, 18); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(22); ctx.fillText(r.tm, lx + 42, mid + 8); ctx.direction = 'rtl'; }
+              ctx.fillStyle = '#e1f0ef'; rr(ctx, L + 92, mid - 18, 108, 36, 18); ctx.fill(); ctx.fillStyle = '#0f5a63'; ctx.textAlign = 'center'; ctx.font = F(21); ctx.fillText(nCases(r.d.list.length), L + 146, mid + 7);
+              ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(27); ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', R, mid + 9);
+            } else {
+              var px = L;
+              if (r.hasTm) { ctx.fillStyle = '#1b6f78'; rr(ctx, px, mid - 17, 84, 34, 17); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(20); ctx.fillText(r.e.time, px + 42, mid + 7); ctx.direction = 'rtl'; px += 92; }
+              if (r.chip) {
+                ctx.fillStyle = ST[r.sk].c; rr(ctx, px, mid - 17, 96, 34, 17); ctx.fill();
+                var pf = 20; ctx.font = F(pf); while (ctx.measureText(r.chip).width > 84 && pf > 12) { pf -= 1; ctx.font = F(pf); }
+                ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(r.chip, px + 48, mid + 7);
+              }
+              ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(27);
+              var ty = mid - (r.l1.length * 34 + r.wy.length * 28) / 2 + 26;
+              r.l1.forEach(function (ln, k) { ctx.fillText(ln, R, ty + k * 34); });
+              if (r.wy.length) { ctx.fillStyle = ST[r.sk].c; ctx.font = F(22); r.wy.forEach(function (ln, k) { ctx.fillText(ln, R, ty + r.l1.length * 34 + k * 28 - 2); }); }
             }
-            var mid = ry + r.hh / 2, sk = stOf(r.e);
-            var px = r.e.time ? 214 : 92;
-            if (r.e.time) { ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 22, 112, 44, 22); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.e.time, 148, mid + 9); ctx.direction = 'rtl'; }
-            if (sk !== 'booked' || r.g.byDate) { ctx.fillStyle = ST[sk].c; rr(ctx, px, mid - 20, 112, 40, 20); ctx.fill();
-            var pl = r.g.byDate ? roomOf(r.e.room).name : ST[sk].l, pf = 23;
-            ctx.fillStyle = '#fff'; ctx.font = F(pf); while (ctx.measureText(pl).width > 100 && pf > 13) { pf -= 1; ctx.font = F(pf); }
-            ctx.textAlign = 'center'; ctx.fillText(pl, px + 56, mid + 8); }
-            ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(31);
-            var ty = mid - (r.l1.length * 38 + r.wy.length * 34) / 2 + 29;
-            r.l1.forEach(function (ln, k) { ctx.fillText(ln, 770, ty + k * 38); });
-            if (r.wy.length) { ctx.fillStyle = ST[sk].c; ctx.font = F(24); r.wy.forEach(function (ln, k) { ctx.fillText(ln, 770, ty + r.l1.length * 38 + k * 34 - 4); }); }
-            ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry + r.hh); ctx.lineTo(782, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
+            ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L, ry + r.hh); ctx.lineTo(R, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
             ry += r.hh;
           });
         });
-        if (p.bar) {
-          var totY = HEAD + p.barY;
-          ctx.fillStyle = '#0d4a52'; rr(ctx, 58, totY, 759, barH, 26); ctx.fill();
+        if (isLast) {
+          var totY = top0 + Math.max(body, 120) + 16;
+          ctx.fillStyle = '#0d4a52'; rr(ctx, M, totY, W - 2 * M, BARH, 22); ctx.fill();
           ctx.strokeStyle = '#d9b73b'; ctx.lineWidth = 3; ctx.stroke();
-          ctx.textAlign = 'right'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(30); ctx.fillText('إجمالي العمليات', 782, totY + 60);
-          ctx.textAlign = 'left'; ctx.fillStyle = '#ecc94b'; ctx.font = F(40); ctx.fillText('عمليات ' + total, 92, totY + 63);
-          if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(27); ctx.fillText(tline, W / 2, totY + 117); }
+          ctx.textAlign = 'right'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(26); ctx.fillText('إجمالي العمليات', W - M - 22, totY + 44);
+          ctx.textAlign = 'left'; ctx.fillStyle = '#ecc94b'; ctx.font = F(32); ctx.fillText(total + ' عملية', M + 24, totY + 46);
+          if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(22); ctx.fillText(tline, W / 2, totY + 44); }
         }
         ctx.textAlign = 'center'; ctx.direction = 'ltr';
-        ctx.font = '700 30px Roboto, Arial, sans-serif';
+        ctx.font = '700 26px Roboto, Arial, sans-serif';
         var cxL = W * 0.26, cxR = W * 0.74;
-        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2, H - 134); ctx.lineTo(W / 2, H - 36); ctx.stroke();
-        ctx.fillStyle = '#ecc94b'; ctx.fillText('Mr.Emad Eldin', cxL, H - 90);
-        ctx.fillStyle = '#fff'; ctx.fillText('Nursing supervisor.', cxL, H - 48);
-        ctx.fillStyle = '#ecc94b'; ctx.fillText('H.N.Endoscopy', cxR, H - 90);
-        ctx.fillStyle = '#fff'; ctx.fillText('MR.Mohamed Taha', cxR, H - 48);
+        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2, H - 86); ctx.lineTo(W / 2, H - 22); ctx.stroke();
+        ctx.fillStyle = '#ecc94b'; ctx.fillText('Mr.Emad Eldin', cxL, H - 56);
+        ctx.fillStyle = '#fff'; ctx.fillText('Nursing supervisor.', cxL, H - 24);
+        ctx.fillStyle = '#ecc94b'; ctx.fillText('H.N.Endoscopy', cxR, H - 56);
+        ctx.fillStyle = '#fff'; ctx.fillText('MR.Mohamed Taha', cxR, H - 24);
         outs.push(c);
       });
       cb(outs, data, total);

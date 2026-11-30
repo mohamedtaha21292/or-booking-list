@@ -961,8 +961,10 @@
           cd.rows.forEach(function (r) {
             if (r.t === 'h') {
               ctx.fillStyle = '#e1f0ef'; rr(ctx, cx + 8, ry + 3, CW - 16, 38, 12); ctx.fill();
-              ctx.textAlign = 'right'; ctx.fillStyle = '#0f5a63'; ctx.font = F(26);
-              ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', R - 4, ry + 31);
+              ctx.textAlign = 'right'; ctx.fillStyle = '#0f5a63';
+              var nm = r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', nf = 26;
+              ctx.font = F(nf); while (ctx.measureText(nm).width > CW - 40 && nf > 15) { nf -= 1; ctx.font = F(nf); }
+              ctx.fillText(nm, R - 4, ry + 31);
               ry += r.hh; return;
             }
             var mid = ry + r.hh / 2;
@@ -970,7 +972,10 @@
               var lx = L;
               if (r.tm) { ctx.fillStyle = '#1b6f78'; rr(ctx, lx, mid - 18, 84, 36, 18); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(22); ctx.fillText(r.tm, lx + 42, mid + 8); ctx.direction = 'rtl'; }
               ctx.fillStyle = '#e1f0ef'; rr(ctx, L + 92, mid - 18, 108, 36, 18); ctx.fill(); ctx.fillStyle = '#0f5a63'; ctx.textAlign = 'center'; ctx.font = F(21); ctx.fillText(nCases(r.d.list.length), L + 146, mid + 7);
-              ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(27); ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', R, mid + 9);
+              ctx.textAlign = 'right'; ctx.fillStyle = '#123c42';
+              var nm2 = r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', nf2 = 27;
+              ctx.font = F(nf2); while (ctx.measureText(nm2).width > CW - 240 && nf2 > 14) { nf2 -= 1; ctx.font = F(nf2); }
+              ctx.fillText(nm2, R, mid + 9);
             } else {
               var px = L;
               if (r.hasTm) { ctx.fillStyle = '#1b6f78'; rr(ctx, px, mid - 17, 84, 34, 17); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(20); ctx.fillText(r.e.time, px + 42, mid + 7); ctx.direction = 'rtl'; px += 92; }

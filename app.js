@@ -463,7 +463,17 @@
     return out;
   }
   function importPhoto() {
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, 'استيراد من صورة'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () { close(); pickPhoto(true); } }, svg('plus', 20), 'الكاميرا'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: function () { close(); pickPhoto(false); } }, svg('copy', 20), 'من المعرض'));
+      sh.appendChild(h('p', { class: 'hint' }, 'صوّر الشاشة مستقيمة وقريبة وواضحة من غير انعكاس. الصورة بتتقري على جهازك وبتتمسح.'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'إلغاء'));
+    });
+  }
+  function pickPhoto(cam) {
     var f = h('input', { type: 'file', accept: 'image/*' });
+    if (cam) f.setAttribute('capture', 'environment');
     f.addEventListener('change', function () {
       var file = f.files[0]; if (!file) return;
       var url = URL.createObjectURL(file), worker = null;

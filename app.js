@@ -251,6 +251,8 @@
     });
     if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
+    rest.appendChild(h('div', { class: 'row2' },
+      h('button', { class: 'btn light', onclick: importList }, svg('copy', 20), 'استيراد ليستة (Excel)')));
     rest.appendChild(g);
     if (canEdit()) app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
@@ -274,6 +276,149 @@
         catch (e) { toast('الملف غير صالح'); }
       };
       rd.readAsText(file);
+    });
+    f.click();
+  }
+
+  /* ---- Excel list import ------------------------------------------------
+     Reads the hospital OR sheet in the browser and files each case under its
+     room, in file order. Privacy: only room, procedure, surgeon and date are
+     kept. Patient name, patient number, sex and age are never stored or sent. */
+  function zipRead(buf) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1;
+    for (var i = u8.length - 22; i >= 0 && i >= u8.length - 65558; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) return null;
+    var count = dv.getUint16(eocd + 10, true), off = dv.getUint32(eocd + 16, true), map = {};
+    for (var n = 0; n < count; n++) {
+      if (off + 46 > u8.length || dv.getUint32(off, true) !== 0x02014b50) break;
+      var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true);
+      var nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true);
+      var lho = dv.getUint32(off + 42, true);
+      var name = new TextDecoder('utf-8').decode(u8.subarray(off + 46, off + 46 + nlen));
+      map[name] = { method: method, size: csize, off: lho };
+      off += 46 + nlen + elen + clen;
+    }
+    return {
+      get: function (name) {
+        var f = map[name]; if (!f) return Promise.resolve('');
+        var q = f.off, ln = dv.getUint16(q + 26, true), le = dv.getUint16(q + 28, true);
+        var start = q + 30 + ln + le, data = u8.subarray(start, start + f.size);
+        var done = f.method === 0 ? Promise.resolve(data)
+          : (typeof DecompressionStream === 'undefined' ? Promise.reject(new Error('no inflate'))
+            : new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (ab) { return new Uint8Array(ab); }));
+        return done.then(function (bytes) { return new TextDecoder('utf-8').decode(bytes); });
+      }
+    };
+  }
+  function colIndex(ref) { var s = String(ref || '').replace(/[0-9]/g, ''), n = 0; for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64); return n - 1; }
+  function sharedStrings(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml'), out = [];
+    Array.prototype.forEach.call(doc.getElementsByTagName('si'), function (si) {
+      var t = ''; Array.prototype.forEach.call(si.getElementsByTagName('t'), function (x) { t += x.textContent; }); out.push(t);
+    });
+    return out;
+  }
+  function sheetRows(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml'), out = [];
+    Array.prototype.forEach.call(doc.getElementsByTagName('row'), function (r) {
+      var arr = [];
+      Array.prototype.forEach.call(r.getElementsByTagName('c'), function (c) {
+        var t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], val = '';
+        if (t === 'inlineStr') { var is = c.getElementsByTagName('t')[0]; val = is ? is.textContent : ''; }
+        else if (v) val = v.textContent;
+        arr[colIndex(c.getAttribute('r'))] = { t: t, v: val };
+      });
+      out.push(arr);
+    });
+    return out;
+  }
+  function serialDate(n) { var d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function toDateStr(cell) {
+    if (!cell || cell.v === '' || cell.v == null) return '';
+    if (cell.t !== 's' && cell.t !== 'inlineStr' && !isNaN(+cell.v)) { var n = +cell.v; if (n > 20000 && n < 80000) return serialDate(n); }
+    var s = String(cell.v).trim();
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
+    m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/); if (m) return m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
+    var d = new Date(s); if (!isNaN(d.getTime())) return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return '';
+  }
+  function parseOrSheet(rows, ss) {
+    var cases = [], roomName = '', lastDate = '';
+    rows.forEach(function (row) {
+      function txt(i) { var c = row[i]; if (!c) return ''; if (c.t === 's') return String(ss[+c.v] || ''); return String(c.v || ''); }
+      var a = txt(0).trim();
+      var head = a.match(/^OR\s*[-–]?\s*(\d{1,2})$/i);
+      if (head) { roomName = 'OR ' + (+head[1]); return; }
+      if (!a) return;
+      if (/^patient/i.test(a) || /sex\s*\/?\s*age/i.test(a)) return;
+      var op = txt(3).trim(); if (!op) return;
+      var d = toDateStr(row[2]) || lastDate; if (!d) return;
+      lastDate = d;
+      cases.push({ room: roomName || 'OR 1', op: op, dr: txt(4).trim(), date: d });
+    });
+    return cases;
+  }
+  function roomForName(name) {
+    var want = String(name).replace(/\s+/g, '').toUpperCase();
+    var hit = state.rooms.filter(function (r) { return String(r.name).replace(/\s+/g, '').toUpperCase() === want; })[0];
+    if (hit) return hit;
+    var m = want.match(/(\d+)$/);
+    if (m) hit = state.rooms.filter(function (r) { return String(r.name).replace(/\s+/g, '').toUpperCase() === 'OR' + (+m[1]); })[0];
+    return hit || null;
+  }
+  function importSheet(cases) {
+    var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + c.op + '|' + c.dr; };
+    var have = {};
+    state.entries.forEach(function (e) { var k = keyOf(e.room, e); have[k] = (have[k] || 0) + 1; });
+    var added = 0, skipped = 0, missing = [], base = Date.now();
+    cases.forEach(function (c) {
+      var r = roomForName(c.room);
+      if (!r) { if (missing.indexOf(c.room) < 0) missing.push(c.room); return; }
+      var k = keyOf(r.id, c);
+      if (have[k]) { have[k]--; skipped++; return; }
+      state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: c.dr.slice(0, 60), date: c.date, time: '', status: 'booked', sent: false, why: '', cs: '', at: base + added });
+      added++;
+    });
+    if (added) save();
+    render();
+    var msg = added ? ('اتضاف ' + added + ' حالة') : 'مفيش حالات جديدة';
+    if (skipped) msg += ' · ' + skipped + ' موجودة بالفعل';
+    if (missing.length) msg += ' · غرف مش موجودة: ' + missing.join('، ');
+    toast(msg);
+  }
+  function importPreview(cases) {
+    var per = {}, dates = {};
+    cases.forEach(function (c) {
+      var r = roomForName(c.room), k = r ? r.name : (c.room + ' (مش موجودة)');
+      per[k] = (per[k] || 0) + 1; dates[c.date] = 1;
+    });
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, 'استيراد ليستة · ' + cases.length + ' حالة'));
+      var ds = Object.keys(dates).sort();
+      sh.appendChild(h('p', { class: 'hint' }, ds.length === 1 ? ('يوم ' + dmy(ds[0])) : ('أيام: ' + ds.map(dmy).join(' · '))));
+      var box = h('div', { class: 'gcard' });
+      Object.keys(per).forEach(function (k) { box.appendChild(h('div', { class: 'gh' }, k + ' · ' + per[k] + ' حالة')); });
+      sh.appendChild(box);
+      sh.appendChild(h('p', { class: 'hint' }, 'هيتسجل الغرفة والعملية والاستشاري والتاريخ بس — من غير أسماء المرضى.'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () { close(); importSheet(cases); } }, 'استيراد'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'إلغاء'));
+    });
+  }
+  function importList() {
+    var f = h('input', { type: 'file', accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    f.addEventListener('change', function () {
+      var file = f.files[0]; if (!file) return;
+      toast('جاري قراءة الملف...');
+      file.arrayBuffer().then(function (buf) {
+        var zip = zipRead(buf); if (!zip) throw new Error('zip');
+        return Promise.all([zip.get('xl/sharedStrings.xml'), zip.get('xl/worksheets/sheet1.xml')]);
+      }).then(function (parts) {
+        var ss = parts[0] ? sharedStrings(parts[0]) : [];
+        var rows = parts[1] ? sheetRows(parts[1]) : [];
+        var cases = parseOrSheet(rows, ss);
+        if (!cases.length) { toast('مفيش حالات في الملف'); return; }
+        importPreview(cases);
+      }).catch(function () { toast('مش عارف أقرا الملف'); });
     });
     f.click();
   }

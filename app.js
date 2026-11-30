@@ -103,6 +103,25 @@
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
   window.addEventListener('hashchange', render);
 
+  var refreshing = false;
+  function softRefresh() {
+    if (refreshing) return;
+    if (document.querySelector('.scrim')) return;
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
+    refreshing = true;
+    var sx = window.scrollX || 0, sy = window.scrollY || 0;
+    var si = document.querySelector('input.search'), q = si ? si.value : '';
+    try { render(); } finally { refreshing = false; }
+    var ni = document.querySelector('input.search');
+    if (ni && q) { ni.value = q; ni.dispatchEvent(new Event('input')); }
+    window.scrollTo(sx, sy);
+  }
+  setInterval(softRefresh, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') softRefresh(); });
+  window.addEventListener('focus', softRefresh);
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) softRefresh(); });
+
   function top(title, sub, backHash, iconName) {
     return h('div', { class: 'top' },
       backHash ? h('button', { class: 'back', onclick: function () { go(backHash); }, 'aria-label': 'رجوع' }, svg('back', 24)) : h('span', { class: 'ico' }, svg(iconName || 'door', 30)),
@@ -358,7 +377,7 @@
       e.sent ? null : h('span', { class: 'new' }));
   }
   function searchBox(onInput) {
-    var inp = h('input', { class: 'search', type: 'search', placeholder: 'بحث باسم الحالة أو العملية', 'aria-label': 'بحث' });
+    var inp = h('input', { class: 'search', type: 'search', placeholder: 'بحث بالعملية أو الاستشاري أو الحالة', 'aria-label': 'بحث' });
     inp.addEventListener('input', function () { onInput(inp.value); });
     return inp;
   }

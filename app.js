@@ -355,7 +355,7 @@
       var op = txt(3).trim(); if (!op) return;
       var d = toDateStr(row[2]) || lastDate; if (!d) return;
       lastDate = d;
-      cases.push({ room: roomName || 'OR 1', op: op, dr: window.OrOcr.twoNames(txt(4).trim()), date: d });
+      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: window.OrOcr.twoNames(txt(4).trim()), date: d });
     });
     return cases;
   }

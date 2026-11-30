@@ -8,6 +8,11 @@
     if (cur.length) units.push(cur.join(' '));
     return units.slice(0, 2).join(' ');
   }
+  function shortOp(s) {
+    var w = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).slice(0, 3).join(' ');
+    var o = w.indexOf('('); if (o >= 0 && w.indexOf(')', o) < 0 && o > 0) w = w.slice(0, o).trim();
+    return w;
+  }
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
   function parseDate(t) {
     var m = String(t).match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d\d)/); if (!m) return '';
@@ -56,12 +61,12 @@
       while (groups.length > 1 && !/\)\W*$/.test(j(groups[0]))) { groups[0] = groups[0].concat(groups[1]); groups.splice(1, 1); }
       var op = j(groups[0] || []), dr = groups.length > 1 ? j(groups[1]) : '';
       dr = dr.replace(/^[lI1]+(?=el\b)/, '');
-      cases.push({ room: room || 'OR 1', op: op, dr: twoNames(dr), date: date, rooms: room ? 1 : 0 });
+      cases.push({ room: room || 'OR 1', op: shortOp(op), dr: twoNames(dr), date: date, rooms: room ? 1 : 0 });
     });
     var ds = Object.keys(dates).sort(function (a, b) { return dates[b] - dates[a]; });
     var nr = 0, seen = {}; cases.forEach(function (c) { if (c.rooms && !seen[c.room]) { seen[c.room] = 1; nr++; } });
     return { cases: cases, date: ds[0] || '', headings: nr };
   }
-  var api = { parseWords: parseWords, twoNames: twoNames };
+  var api = { parseWords: parseWords, twoNames: twoNames, shortOp: shortOp };
   if (typeof module !== 'undefined') module.exports = api; else root.OrOcr = api;
 })(typeof window !== 'undefined' ? window : this);

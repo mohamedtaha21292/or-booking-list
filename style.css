@@ -216,3 +216,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ocrrow .imptx { display: grid; gap: 2px; min-width: 0; }
 .ocrrow .imptx small { color: #6b7c7e; }
 .sheet > .gh { margin-top: 10px; }
+
+.sheet input.tmin { width: 84px; min-height: 44px; padding: 6px; flex: none; }
+.ocrrow.improw { display: flex; align-items: center; gap: 8px; }
+.ocrrow.improw .imptx { flex: 1; text-align: right; font-family: inherit; }
+.imptx b { font-weight: 700; font-size: 15px; font-family: inherit; }
+.imptx small { font-family: inherit; font-size: 12px; }
+.sheet > .gh { font-family: inherit; font-weight: 700; color: #0f5a63; padding: 4px 2px; }
+.ocrtop input.tmin { width: 76px; }

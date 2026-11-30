@@ -421,7 +421,7 @@
         if (rn !== lastRoom) { sh.appendChild(h('div', { class: 'gh' }, rn)); lastRoom = rn; }
         var tb = timeBox('', function (v) { if (v === null) { bad = true; } else { c.time = v; } });
         tb.addEventListener('input', function () { bad = false; });
-        sh.appendChild(h('div', { class: 'ocrrow' }, h('div', { class: 'imptx' }, h('b', null, c.op), h('small', null, [c.dr, c.sp].filter(Boolean).join(' · '))), tb));
+        sh.appendChild(h('div', { class: 'ocrrow improw' }, h('div', { class: 'imptx' }, h('b', null, c.op), h('small', null, [c.dr, c.sp].filter(Boolean).join(' · '))), tb));
       });
       sh.appendChild(h('p', { class: 'hint' }, 'هيتسجل الغرفة والعملية والاستشاري والتخصص والتاريخ والوقت بس — من غير أسماء المرضى.'));
       sh.appendChild(h('button', { class: 'btn', onclick: function () {

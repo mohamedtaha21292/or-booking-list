@@ -99,7 +99,7 @@
         if (add2) parts.push('أضاف ' + add2);
         if (upd) parts.push('عدّل ' + upd);
         if (del) parts.push('مسح ' + del);
-        if (parts.length) ORCloud.notify('المشرف ' + String(ORCloud.email() || '').split('@')[0] + ': ' + parts.join(' · '));
+        if (parts.length) ORCloud.notify('المشرف: ' + parts.join(' · '));
       }
     }
     synced = now;
@@ -289,7 +289,7 @@
     });
     if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
-    rest.appendChild(h('div', { class: 'row2' },
+    if (canEdit()) rest.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: importList }, svg('copy', 20), 'استيراد ليستة (Excel)'),
       h('button', { class: 'btn light', onclick: importPhoto }, svg('copy', 20), 'استيراد من صورة')));
     rest.appendChild(g);

@@ -818,9 +818,14 @@
   }
   function askNotify() {
     if (!window.Notification) { toast('المتصفح لا يدعم التنبيهات'); return; }
-    Notification.requestPermission().then(function (p) {
-      if (p === 'granted') { toast('تم تشغيل التنبيهات'); render(); }
-      else { toast('التنبيهات مرفوضة من إعدادات المتصفح'); }
+    Notification.requestPermission().then(function () { render(); });
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, 'التنبيهات'));
+      sh.appendChild(h('div', { class: 'hint' }, '١) اسمح بالتنبيهات من المتصفح. ٢) افتح صفحة الاشتراك مرة واحدة واضغط Subscribe — كده يوصلك تنبيه على الموبايل حتى لو الصفحة مقفولة.'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () {
+        window.open(ORCloud.ntfyUrl, '_blank');
+      } }, 'فتح صفحة الاشتراك'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'تم'));
     });
   }
   function askUpload(local) {

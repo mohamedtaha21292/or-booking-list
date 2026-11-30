@@ -97,6 +97,7 @@
   window.ORCloud = {
     init: init, signIn: signIn, signOut: signOut,
     isAdmin: function () { return admin; },
+    ntfyUrl: NTFY,
     email: function () { return email; },
     addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,
     setRoom: setRoom, deleteRoom: deleteRoom, notify: notify

@@ -393,7 +393,8 @@
   }
   function importSheet(cases) {
     var full = function (c) { return c.dr + (c.sp ? ' · ' + c.sp : ''); };
-    var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + c.op + '|' + (c.sp !== undefined ? full(c) : c.dr); };
+    var drKey = function (s) { return String(s || '').split(' · ')[0].trim(); };
+    var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + window.OrOcr.shortOp(c.op) + '|' + drKey(c.sp !== undefined ? full(c) : c.dr); };
     var have = {};
     state.entries.forEach(function (e) { var k = keyOf(e.room, e); (have[k] = have[k] || []).push(e); });
     var added = 0, skipped = 0, missing = [], base = Date.now(), batch = 'b' + base;
@@ -401,7 +402,7 @@
       var r = roomForName(c.room);
       if (!r) { if (missing.indexOf(c.room) < 0) missing.push(c.room); return; }
       var k = keyOf(r.id, c);
-      if (have[k] && have[k].length) { var ex = have[k].shift(); if (ex.cs !== batch) { ex.cs = batch; ex.sent = false; } skipped++; return; } // duplicate row: keep it, retag it into the new sheet
+      if (have[k] && have[k].length) { var ex = have[k].shift(); ex.op = c.op.slice(0, 600); ex.dr = full(c).slice(0, 60); if (c.time) ex.time = c.time; ex.cs = batch; ex.sent = false; skipped++; return; } // existing row: refresh it into the new sheet
       state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
@@ -902,7 +903,7 @@
             var sk = stOf(e), chip = g.byDate ? roomOf(e.room).name : (sk !== 'booked' ? ST[sk].l : ''), hasTm = !!e.time;
             var maxW = CW - 28 - (chip ? 104 : 0) - (hasTm ? 92 : 0);
             m.font = F(27);
-            var l1 = wrap(m, e.op, maxW, 3);
+            var l1 = wrap(m, window.OrOcr.shortOp(e.op), maxW, 3);
             m.font = F(22);
             var wy = (e.why && sk !== 'booked' && sk !== 'done') ? wrap(m, 'السبب: ' + e.why, CW - 28, 2) : [];
             var rh = Math.max(50, 16 + l1.length * 34 + wy.length * 28);
@@ -1005,7 +1006,7 @@
       byDoctor(g.list).forEach(function (d) {
         if (opt && opt.compact) { var et = earliest(d.list); t += (et ? et + ' - ' : '') + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' - ' + nCases(d.list.length) + '\n'; return; }
         t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
-        d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + e.op + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
+        d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + window.OrOcr.shortOp(e.op) + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
       });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);

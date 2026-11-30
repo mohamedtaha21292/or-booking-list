@@ -280,7 +280,7 @@
         inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') fin(inp.value.trim()); });
         setTimeout(function () { inp.focus(); }, 80);
       });
-    } else { e.status = s; e.why = ''; e.sent = false; save(); after(); toast(ST[s].l); }
+    } else { e.status = s; e.why = ''; e.sent = false; if (s === 'done') e.doneAt = Date.now(); save(); after(); toast(ST[s].l); }
   }
   function delEntry(e) { confirmBox('حذف «' + e.op + '»؟', 'نعم، احذف', function () { state.entries = state.entries.filter(function (x) { return x.id !== e.id; }); delete pSel[e.id]; save(); render(); toast('تم الحذف'); }); }
   function delIcon(e) { return h('button', { class: 'delx', 'aria-label': 'حذف', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 18)); }
@@ -384,7 +384,7 @@
   function roomPage(id) {
     var room = roomOf(id); if (!room) { go('#/rooms'); return; }
     app.appendChild(top(room.name, 'العمليات المسجلة بالتاريخ', '#/rooms'));
-    var all = grpDr(entriesOf(id).sort(sortE)).sort(function (x, y) { return x.date === y.date ? 0 : (x.date < y.date ? 1 : -1); });
+    var all = grpDr(entriesOf(id).filter(function (e) { return !roomHidden(e); }).sort(sortE)).sort(function (x, y) { return x.date === y.date ? 0 : (x.date < y.date ? 1 : -1); });
     var holder = h('div');
     function draw(q) {
       holder.innerHTML = '';
@@ -490,6 +490,14 @@
   function earliest(list) {
     var mn = null; list.forEach(function (e) { var s = sched(e); if (s !== null && (mn === null || s < mn)) mn = s; });
     return mn === null ? '' : pad(Math.floor(mn / 60)) + ':' + pad(mn % 60);
+  }
+  function roomHidden(e) {
+    if (stOf(e) !== 'done') return false;
+    var m = sched(e), t = null;
+    if (m !== null) { var p = e.date.split('-'); t = new Date(+p[0], +p[1] - 1, +p[2], Math.floor(m / 60), m % 60).getTime(); }
+    else if (e.doneAt) t = e.doneAt;
+    if (t === null) return e.date < todayStr();
+    return Date.now() > t + 3 * 3600000;
   }
   function orVisible(e) {
     if (e.date !== todayStr()) return false;

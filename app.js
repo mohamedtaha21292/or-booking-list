@@ -196,7 +196,7 @@
     app.appendChild(res);
     app.appendChild(rest);
     state.rooms.forEach(function (r, i) {
-      var all = entriesOf(r.id), td = all.filter(function (e) { return e.date === todayStr(); }).length, nu = all.filter(orVisible).length;
+      var all = entriesOf(r.id), td = all.filter(function (e) { return e.date === todayStr() && !roomHidden(e); }).length, nu = all.filter(orVisible).length;
       g.appendChild(h('div', { class: 'card', role: 'button', tabindex: 0, onclick: function () { go('#/room/' + r.id); } },
         h('button', { class: 'dots', 'aria-label': 'خيارات', onclick: function (e) { e.stopPropagation(); roomMenu(r); } }, svg('dots', 22)),
         nu ? h('span', { class: 'badge' }, nu) : null,

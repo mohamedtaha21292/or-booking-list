@@ -286,7 +286,7 @@
   function delIcon(e) { return h('button', { class: 'delx', 'aria-label': 'حذف', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 18)); }
   function whyEl(e) { var k = stOf(e); return (e.why && (k === 'cancelled' || k === 'postponed')) ? h('span', { class: 'why', style: 'color:' + ST[k].c }, 'السبب: ' + e.why) : null; }
   function listData(st) {
-    if (st === 'today' || st.indexOf('day:') === 0) { var tdy = st === 'today' ? todayStr() : st.slice(4), dd = dayData(tdy, st === 'today'), tt = dd.reduce(function (n, g) { return n + g.list.length; }, 0); return { data: dd, total: tt, title: 'ليسته العمليات يوم ' + dayName(tdy), sub: 'الموافق ' + dmy(tdy) }; }
+    if (st === 'today' || st.indexOf('day:') === 0) { var tdy = st === 'today' ? todayStr() : st.slice(4), dd = dayData(tdy, st === 'today'), tt = dd.reduce(function (n, g) { return n + g.list.length; }, 0); return { data: dd, total: tt, compact: st !== 'today', title: 'ليسته العمليات يوم ' + dayName(tdy), sub: 'الموافق ' + dmy(tdy) }; }
     var l = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE), out = [], m = {};
     l = grpDr(l);
     l.forEach(function (e) { if (!m[e.date]) { m[e.date] = { room: { name: dayName(e.date) + ' ' + dmy(e.date) }, small: 'التاريخ', byDate: true, list: [] }; out.push(m[e.date]); } m[e.date].list.push(e); });
@@ -486,6 +486,10 @@
     var t = /^(\d{1,2}):(\d{2})$/.exec(e.time || '');
     return t ? (+t[1]) * 60 + (+t[2]) : null;
   }
+  function earliest(list) {
+    var mn = null; list.forEach(function (e) { var s = sched(e); if (s !== null && (mn === null || s < mn)) mn = s; });
+    return mn === null ? '' : pad(Math.floor(mn / 60)) + ':' + pad(mn % 60);
+  }
   function orVisible(e) {
     if (e.date !== todayStr()) return false;
     var m = sched(e); if (m === null) return true;
@@ -537,8 +541,9 @@
       data.forEach(function (g) {
         var items = [];
         byDoctor(g.list).forEach(function (d) {
+          if (opt && opt.compact) { items.push({ t: 'c', d: d, g: g, tm: earliest(d.list), hh: 76 }); return; }
           items.push({ t: 'h', d: d, hh: 66 });
-          d.list.forEach(function (e) { var l1 = wrap(m, e.op, e.time ? 400 : 520, 2); var wy = (e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? wrap(m, 'السبب: ' + e.why, 560, 2) : []; items.push({ t: 'r', d: d, e: e, l1: l1, wy: wy, g: g, hh: Math.max(72, 28 + l1.length * 38 + wy.length * 34) }); });
+          d.list.forEach(function (e) { var l1 = wrap(m, e.op, e.time ? 400 : (stOf(e) === 'booked' ? 640 : 520), 2); var wy = (e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? wrap(m, 'السبب: ' + e.why, 560, 2) : []; items.push({ t: 'r', d: d, e: e, l1: l1, wy: wy, g: g, hh: Math.max(72, 28 + l1.length * 38 + wy.length * 34) }); });
         });
         var i = 0, first = true;
         while (i < items.length) {
@@ -585,14 +590,22 @@
               ctx.fillText((r.d.name ? 'د. ' + r.d.name : 'بدون استشاري') + (r.cont ? ' (تابع)' : ''), 782, ry + 45);
               ry += r.hh; return;
             }
+            if (r.t === 'c') {
+              var cm = ry + r.hh / 2;
+              if (r.tm) { ctx.fillStyle = '#1b6f78'; rr(ctx, 92, cm - 22, 112, 44, 22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.tm, 148, cm + 9); ctx.direction = 'rtl'; }
+              ctx.fillStyle = '#e1f0ef'; rr(ctx, 214, cm - 20, 150, 40, 20); ctx.fill(); ctx.fillStyle = '#0f5a63'; ctx.textAlign = 'center'; ctx.font = F(24); ctx.fillText(r.d.list.length + ' عملية', 289, cm + 8);
+              ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32); ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', 770, cm + 11);
+              ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry + r.hh); ctx.lineTo(782, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
+              ry += r.hh; return;
+            }
             var mid = ry + r.hh / 2, sk = stOf(r.e);
             var px = r.e.time ? 214 : 92;
             if (r.e.time) { ctx.fillStyle = '#1b6f78'; rr(ctx, 92, mid - 22, 112, 44, 22); ctx.fill();
             ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.e.time, 148, mid + 9); ctx.direction = 'rtl'; }
-            ctx.fillStyle = ST[sk].c; rr(ctx, px, mid - 20, 112, 40, 20); ctx.fill();
+            if (sk !== 'booked' || r.g.byDate) { ctx.fillStyle = ST[sk].c; rr(ctx, px, mid - 20, 112, 40, 20); ctx.fill();
             var pl = r.g.byDate ? roomOf(r.e.room).name : ST[sk].l, pf = 23;
             ctx.fillStyle = '#fff'; ctx.font = F(pf); while (ctx.measureText(pl).width > 100 && pf > 13) { pf -= 1; ctx.font = F(pf); }
-            ctx.textAlign = 'center'; ctx.fillText(pl, px + 56, mid + 8);
+            ctx.textAlign = 'center'; ctx.fillText(pl, px + 56, mid + 8); }
             ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(31);
             var ty = mid - (r.l1.length * 38 + r.wy.length * 34) / 2 + 29;
             r.l1.forEach(function (ln, k) { ctx.fillText(ln, 770, ty + k * 38); });
@@ -628,6 +641,7 @@
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
       byDoctor(g.list).forEach(function (d) {
+        if (opt && opt.compact) { var et = earliest(d.list); t += (et ? et + ' - ' : '') + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' - ' + d.list.length + ' عملية\n'; return; }
         t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
         d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + e.op + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
       });

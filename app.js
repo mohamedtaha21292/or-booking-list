@@ -246,13 +246,13 @@
     app.appendChild(res);
     app.appendChild(rest);
     state.rooms.forEach(function (r, i) {
-      var all = entriesOf(r.id), td = all.filter(function (e) { return e.date === todayStr() && !roomHidden(e); }).length, nu = all.filter(orVisible).length;
+      var all = entriesOf(r.id), nu = all.filter(orVisible).length;
       g.appendChild(h('div', { class: 'card', role: 'button', tabindex: 0, onclick: function () { go('#/room/' + r.id); } },
         canEdit() ? h('button', { class: 'dots', 'aria-label': 'خيارات', onclick: function (e) { e.stopPropagation(); roomMenu(r); } }, svg('dots', 22)) : null,
         nu ? h('span', { class: 'badge' }, nu) : null,
         h('span', { class: 'ci' }, svg(ROOM_ICONS[i % ROOM_ICONS.length], 28)),
         h('b', null, r.name),
-        h('small', null, 'اليوم: ' + td)));
+        h('small', null, 'الليسته: ' + nu)));
     });
     if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
@@ -395,17 +395,17 @@
     var full = function (c) { return c.dr + (c.sp ? ' · ' + c.sp : ''); };
     var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + c.op + '|' + (c.sp !== undefined ? full(c) : c.dr); };
     var have = {};
-    state.entries.forEach(function (e) { var k = keyOf(e.room, e); have[k] = (have[k] || 0) + 1; });
-    var added = 0, skipped = 0, missing = [], base = Date.now();
+    state.entries.forEach(function (e) { var k = keyOf(e.room, e); (have[k] = have[k] || []).push(e); });
+    var added = 0, skipped = 0, missing = [], base = Date.now(), batch = 'b' + base;
     cases.forEach(function (c) {
       var r = roomForName(c.room);
       if (!r) { if (missing.indexOf(c.room) < 0) missing.push(c.room); return; }
       var k = keyOf(r.id, c);
-      if (have[k]) { have[k]--; skipped++; return; }
-      state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: '', at: base + added });
+      if (have[k] && have[k].length) { var ex = have[k].shift(); if (ex.cs !== batch) { ex.cs = batch; ex.sent = false; } skipped++; return; } // duplicate row: keep it, retag it into the new sheet
+      state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
-    if (added) save();
+    if (added || skipped) save();
     render();
     var msg = added ? ('اتضاف ' + added + ' حالة') : 'مفيش حالات جديدة';
     if (skipped) msg += ' · ' + skipped + ' موجودة بالفعل';
@@ -728,7 +728,7 @@
   function roomPage(id) {
     var room = roomOf(id); if (!room) { go('#/rooms'); return; }
     app.appendChild(top(room.name, 'العمليات المسجلة بالتاريخ', '#/rooms'));
-    var all = grpDr(entriesOf(id).filter(function (e) { return !roomHidden(e); }).sort(sortE)).sort(function (x, y) { return x.date === y.date ? 0 : (x.date < y.date ? 1 : -1); });
+    var all = grpDr(entriesOf(id).filter(orVisible).sort(sortE)).sort(function (x, y) { return x.date === y.date ? 0 : (x.date < y.date ? 1 : -1); });
     var holder = h('div');
     function draw(q) {
       holder.innerHTML = '';
@@ -844,10 +844,14 @@
     if (t === null) return e.date < todayStr();
     return Date.now() > t + 3 * 3600000;
   }
+  function curBatch() { var b = ''; state.entries.forEach(function (e) { if (e.cs && e.cs > b) b = e.cs; }); return b; }
   function orVisible(e) {
-    if (e.date !== todayStr()) return false; // today only - no leftovers from previous days
-    if (stOf(e) !== 'done') return true; // today's booked stays visible all day regardless of time
-    return !roomHidden(e); // today's done fades 3h after its time
+    var b = curBatch();
+    if (b) { // a sheet was imported: it alone defines the list, plus manual cases added after it
+      if (e.cs !== b && !(!e.cs && Number(e.at || 0) >= +b.slice(1))) return false;
+    } else if (e.date !== todayStr()) return false; // no import yet: today only
+    if (stOf(e) !== 'done') return true;
+    return !roomHidden(e); // done fades 3h after its time
   }
   function dayData(date, vis) {
     var out = [];

@@ -202,7 +202,7 @@
         nu ? h('span', { class: 'badge' }, nu) : null,
         h('span', { class: 'ci' }, svg(ROOM_ICONS[i % ROOM_ICONS.length], 28)),
         h('b', null, r.name),
-        h('small', null, 'اليوم: ' + td + ' · الكل: ' + all.length)));
+        h('small', null, 'اليوم: ' + td)));
     });
     g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));

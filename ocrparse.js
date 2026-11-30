@@ -71,7 +71,7 @@
       var unit = groups.length > 2 ? j(groups[groups.length - 1]) : '';
       var sp = /^\W*AR[A-Z]{3,}\W*$/i.test(unit) ? specName(unit) : '';
       dr = dr.replace(/^[lI1]+(?=el\b)/, '');
-      cases.push({ room: room || 'OR 1', op: shortOp(op), dr: twoNames(dr), sp: sp, date: date, rooms: room ? 1 : 0 });
+      cases.push({ room: room || 'OR 1', op: shortOp(op), dr: dr, sp: sp, date: date, rooms: room ? 1 : 0 });
     });
     var ds = Object.keys(dates).sort(function (a, b) { return dates[b] - dates[a]; });
     var nr = 0, seen = {}; cases.forEach(function (c) { if (c.rooms && !seen[c.room]) { seen[c.room] = 1; nr++; } });

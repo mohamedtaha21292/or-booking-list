@@ -360,7 +360,7 @@
       var op = txt(3).trim(); if (!op) return;
       var d = toDateStr(row[2]) || lastDate; if (!d) return;
       lastDate = d;
-      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: window.OrOcr.twoNames(txt(4).trim()), sp: window.OrOcr.specName(txt(5).trim()), date: d });
+      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: txt(4).trim(), sp: window.OrOcr.specName(txt(5).trim()), date: d });
     });
     return cases;
   }
@@ -393,16 +393,16 @@
   }
   function importSheet(cases) {
     var full = function (c) { return c.dr + (c.sp ? ' · ' + c.sp : ''); };
-    var drKey = function (s) { return String(s || '').split(' · ')[0].trim(); };
-    var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + window.OrOcr.shortOp(c.op) + '|' + drKey(c.sp !== undefined ? full(c) : c.dr); };
-    var have = {};
-    state.entries.forEach(function (e) { var k = keyOf(e.room, e); (have[k] = have[k] || []).push(e); });
+    var drKey = function (s) { return String(s || '').split(' · ')[0].replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var drMatch = function (a, b) { a = drKey(a); b = drKey(b); return a === b || (a.length > 1 && b.length > 1 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)); }; // full name also matches an older cut name
+    var pool = state.entries.slice();
     var added = 0, skipped = 0, missing = [], base = Date.now(), batch = 'b' + base;
     cases.forEach(function (c) {
       var r = roomForName(c.room);
       if (!r) { if (missing.indexOf(c.room) < 0) missing.push(c.room); return; }
-      var k = keyOf(r.id, c);
-      if (have[k] && have[k].length) { var ex = have[k].shift(); ex.op = c.op.slice(0, 600); ex.dr = full(c).slice(0, 60); if (c.time) ex.time = c.time; ex.cs = batch; ex.sent = false; skipped++; return; } // existing row: refresh it into the new sheet
+      var sop = window.OrOcr.shortOp(c.op), idx = -1;
+      for (var i = 0; i < pool.length; i++) { var e = pool[i]; if (e.room === r.id && e.date === c.date && window.OrOcr.shortOp(e.op) === sop && drMatch(full(c), e.dr)) { idx = i; break; } }
+      if (idx >= 0) { var ex = pool.splice(idx, 1)[0]; ex.op = c.op.slice(0, 600); ex.dr = full(c).slice(0, 60); if (c.time) ex.time = c.time; ex.cs = batch; ex.sent = false; skipped++; return; } // existing row: refresh it into the new sheet
       state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
@@ -567,7 +567,7 @@
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         document.activeElement && document.activeElement.blur && document.activeElement.blur();
         if (list.querySelector('.tmin.bad')) { toast('في وقت مش مظبوط'); return; }
-        var cases = rows.filter(function (r) { return r.op.trim(); }).map(function (r) { return { room: r.room, op: r.op.trim(), dr: window.OrOcr.twoNames(r.dr), sp: r.sp, time: r.time || '', date: dt.value || todayStr() }; });
+        var cases = rows.filter(function (r) { return r.op.trim(); }).map(function (r) { return { room: r.room, op: r.op.trim(), dr: r.dr.trim(), sp: r.sp, time: r.time || '', date: dt.value || todayStr() }; });
         if (!cases.length) { toast('مفيش حالات'); return; }
         end(); importSheet(cases);
       } }, 'حفظ'));

@@ -818,7 +818,7 @@
   }
   function askNotify() {
     if (!window.Notification) { toast('المتصفح لا يدعم التنبيهات'); return; }
-    Notification.requestPermission().then(function () { render(); });
+    Notification.requestPermission().catch(function () {});
     sheet(function (sh, close) {
       sh.appendChild(h('h2', null, 'التنبيهات'));
       sh.appendChild(h('div', { class: 'hint' }, '١) اسمح بالتنبيهات من المتصفح. ٢) افتح صفحة الاشتراك مرة واحدة واضغط Subscribe — كده يوصلك تنبيه على الموبايل حتى لو الصفحة مقفولة.'));

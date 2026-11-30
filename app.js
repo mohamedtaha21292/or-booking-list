@@ -590,15 +590,15 @@
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
-      if (entry) sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
+      sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
       sh.appendChild(whyBox);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value) { toast('حدد التاريخ'); return; }
-        if (entry) { tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; } }
+        tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         lines.forEach(function (line, i) {
-          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (entry && i === 0) ? (tmv || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
+          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (i === 0) ? (tmv || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
           if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.cs = ''; entry.sent = false; }
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });

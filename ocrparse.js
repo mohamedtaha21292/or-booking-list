@@ -13,6 +13,14 @@
     var o = w.indexOf('('); if (o >= 0 && w.indexOf(')', o) < 0 && o > 0) w = w.slice(0, o).trim();
     return w;
   }
+  var SPEC = { NSRG: 'جراحة مخ وأعصاب', SURG: 'جراحة عامة', UROL: 'مسالك', ORTH: 'عظام', VASC: 'أوعية دموية', ENT: 'أنف وأذن', OPHT: 'عيون', PLAS: 'تجميل', GYN: 'نساء وتوليد', OBGY: 'نساء وتوليد' };
+  /* unit code like ARUROLOP -> readable name. Unknown codes are shown as the cleaned code, never guessed. */
+  function specName(code) {
+    var c = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (!c) return '';
+    var b = c.replace(/^AR/, '').replace(/OP$/, '');
+    return SPEC[b] || b || '';
+  }
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
   function parseDate(t) {
     var m = String(t).match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d\d)/); if (!m) return '';
@@ -60,13 +68,15 @@
       /* a procedure ends with a bracket like (MAJ); if it does not, the gap was inside the text, so join the next group */
       while (groups.length > 1 && !/\)\W*$/.test(j(groups[0]))) { groups[0] = groups[0].concat(groups[1]); groups.splice(1, 1); }
       var op = j(groups[0] || []), dr = groups.length > 1 ? j(groups[1]) : '';
+      var unit = groups.length > 2 ? j(groups[groups.length - 1]) : '';
+      var sp = /^\W*AR[A-Z]{3,}\W*$/i.test(unit) ? specName(unit) : '';
       dr = dr.replace(/^[lI1]+(?=el\b)/, '');
-      cases.push({ room: room || 'OR 1', op: shortOp(op), dr: twoNames(dr), date: date, rooms: room ? 1 : 0 });
+      cases.push({ room: room || 'OR 1', op: shortOp(op), dr: twoNames(dr), sp: sp, date: date, rooms: room ? 1 : 0 });
     });
     var ds = Object.keys(dates).sort(function (a, b) { return dates[b] - dates[a]; });
     var nr = 0, seen = {}; cases.forEach(function (c) { if (c.rooms && !seen[c.room]) { seen[c.room] = 1; nr++; } });
     return { cases: cases, date: ds[0] || '', headings: nr };
   }
-  var api = { parseWords: parseWords, twoNames: twoNames, shortOp: shortOp };
+  var api = { parseWords: parseWords, twoNames: twoNames, shortOp: shortOp, specName: specName };
   if (typeof module !== 'undefined') module.exports = api; else root.OrOcr = api;
 })(typeof window !== 'undefined' ? window : this);

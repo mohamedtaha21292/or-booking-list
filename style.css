@@ -210,3 +210,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet textarea.ocrop { min-height: 64px; line-height: 1.5; resize: none; }
 
 .sheet textarea.ocrop, .ocrrow input, .ocrrow select { font-family: inherit; font-size: 15px; }
+
+.tmin { width: 76px; flex: none; text-align: center; direction: ltr; font-size: 16px; }
+.tmin.bad { border-color: #b3261e; background: #fbe3e0; }
+.ocrrow .imptx { display: grid; gap: 2px; min-width: 0; }
+.ocrrow .imptx small { color: #6b7c7e; }
+.sheet > .gh { margin-top: 10px; }

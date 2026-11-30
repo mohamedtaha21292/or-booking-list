@@ -355,7 +355,7 @@
       var op = txt(3).trim(); if (!op) return;
       var d = toDateStr(row[2]) || lastDate; if (!d) return;
       lastDate = d;
-      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: window.OrOcr.twoNames(txt(4).trim()), date: d });
+      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: window.OrOcr.twoNames(txt(4).trim()), sp: window.OrOcr.specName(txt(5).trim()), date: d });
     });
     return cases;
   }
@@ -367,8 +367,28 @@
     if (m) hit = state.rooms.filter(function (r) { return String(r.name).replace(/\s+/g, '').toUpperCase() === 'OR' + (+m[1]); })[0];
     return hit || null;
   }
+  /* quick time entry: "10" -> 10:00, "1030" -> 10:30, "930" -> 09:30. 1 to 6 means afternoon, same as the الساعة text rule. */
+  function normTime(s) {
+    var t = String(s || '').replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 1632; }).trim();
+    if (!t) return '';
+    var hh, mm, m = t.match(/^(\d{1,2})\s*[:.]\s*(\d{2})$/);
+    if (m) { hh = +m[1]; mm = +m[2]; }
+    else if (/^\d{1,2}$/.test(t)) { hh = +t; mm = 0; }
+    else if (/^\d{3,4}$/.test(t)) { hh = +t.slice(0, t.length - 2); mm = +t.slice(-2); }
+    else return null;
+    if (hh >= 1 && hh <= 6) hh += 12;
+    if (hh > 23 || mm > 59) return null;
+    return pad(hh) + ':' + pad(mm);
+  }
+  function timeBox(init, onset) {
+    var inp = h('input', { class: 'tmin', type: 'text', inputmode: 'numeric', placeholder: 'الوقت', maxlength: 5, value: init || '' });
+    inp.addEventListener('blur', function () { if (inp.value === (init || '')) return; var v = normTime(inp.value); if (v === null) { inp.classList.add('bad'); onset(null); } else { inp.classList.remove('bad'); inp.value = v; onset(v); } });
+    inp.addEventListener('input', function () { inp.classList.remove('bad'); });
+    return inp;
+  }
   function importSheet(cases) {
-    var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + c.op + '|' + c.dr; };
+    var full = function (c) { return c.dr + (c.sp ? ' · ' + c.sp : ''); };
+    var keyOf = function (roomId, c) { return roomId + '|' + c.date + '|' + c.op + '|' + (c.sp !== undefined ? full(c) : c.dr); };
     var have = {};
     state.entries.forEach(function (e) { var k = keyOf(e.room, e); have[k] = (have[k] || 0) + 1; });
     var added = 0, skipped = 0, missing = [], base = Date.now();
@@ -377,7 +397,7 @@
       if (!r) { if (missing.indexOf(c.room) < 0) missing.push(c.room); return; }
       var k = keyOf(r.id, c);
       if (have[k]) { have[k]--; skipped++; return; }
-      state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: c.dr.slice(0, 60), date: c.date, time: '', status: 'booked', sent: false, why: '', cs: '', at: base + added });
+      state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: '', at: base + added });
       added++;
     });
     if (added) save();
@@ -388,20 +408,27 @@
     toast(msg);
   }
   function importPreview(cases) {
-    var per = {}, dates = {};
-    cases.forEach(function (c) {
-      var r = roomForName(c.room), k = r ? r.name : (c.room + ' (مش موجودة)');
-      per[k] = (per[k] || 0) + 1; dates[c.date] = 1;
-    });
+    var dates = {};
+    cases.forEach(function (c) { dates[c.date] = 1; c.time = ''; });
     sheet(function (sh, close) {
       sh.appendChild(h('h2', null, 'استيراد ليستة · ' + cases.length + ' حالة'));
       var ds = Object.keys(dates).sort();
       sh.appendChild(h('p', { class: 'hint' }, ds.length === 1 ? ('يوم ' + dmy(ds[0])) : ('أيام: ' + ds.map(dmy).join(' · '))));
-      var box = h('div', { class: 'gcard' });
-      Object.keys(per).forEach(function (k) { box.appendChild(h('div', { class: 'gh' }, k + ' · ' + per[k] + ' حالة')); });
-      sh.appendChild(box);
-      sh.appendChild(h('p', { class: 'hint' }, 'هيتسجل الغرفة والعملية والاستشاري والتاريخ بس — من غير أسماء المرضى.'));
-      sh.appendChild(h('button', { class: 'btn', onclick: function () { close(); importSheet(cases); } }, 'استيراد'));
+      sh.appendChild(h('p', { class: 'hint' }, 'اكتب الوقت لو عايز (مثلا 10 أو 1030) أو سيبه فاضي.'));
+      var lastRoom = null, bad = false;
+      cases.forEach(function (c) {
+        var r = roomForName(c.room), rn = r ? r.name : (c.room + ' (مش موجودة)');
+        if (rn !== lastRoom) { sh.appendChild(h('div', { class: 'gh' }, rn)); lastRoom = rn; }
+        var tb = timeBox('', function (v) { if (v === null) { bad = true; } else { c.time = v; } });
+        tb.addEventListener('input', function () { bad = false; });
+        sh.appendChild(h('div', { class: 'ocrrow' }, h('div', { class: 'imptx' }, h('b', null, c.op), h('small', null, [c.dr, c.sp].filter(Boolean).join(' · '))), tb));
+      });
+      sh.appendChild(h('p', { class: 'hint' }, 'هيتسجل الغرفة والعملية والاستشاري والتخصص والتاريخ والوقت بس — من غير أسماء المرضى.'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () {
+        document.activeElement && document.activeElement.blur && document.activeElement.blur();
+        if (sh.querySelector('.tmin.bad')) { toast('في وقت مش مظبوط'); return; }
+        close(); importSheet(cases);
+      } }, 'استيراد'));
       sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'إلغاء'));
     });
   }
@@ -501,7 +528,7 @@
     f.click();
   }
   function photoPreview(o, url) {
-    var rows = o.cases.map(function (c) { return { room: c.room, op: c.op, dr: c.dr }; });
+    var rows = o.cases.map(function (c) { return { room: c.room, op: c.op, dr: c.dr, sp: c.sp || '', time: '' }; });
     var roomNames = state.rooms.map(function (r) { return r.name; });
     var date = o.date || todayStr();
     sheet(function (sh, close) {
@@ -523,15 +550,18 @@
           if (roomNames.indexOf(r.room) < 0) { r.room = roomNames[0] || r.room; sel.value = r.room; }
           var op = h('textarea', { class: 'ocrop', placeholder: 'العملية', oninput: function () { r.op = op.value; } }); op.value = r.op;
           var dr = h('input', { placeholder: 'الاستشاري (اسمين)', value: r.dr, oninput: function () { r.dr = dr.value; } });
-          list.appendChild(h('div', { class: 'ocrrow' }, h('div', { class: 'ocrtop' }, sel,
-            h('button', { type: 'button', class: 'ocrdel', 'aria-label': 'حذف', onclick: function () { rows.splice(i, 1); draw(); } }, '✕')), op, dr));
+          var tb = timeBox(r.time, function (v) { r.time = v === null ? '' : v; });
+          list.appendChild(h('div', { class: 'ocrrow' }, h('div', { class: 'ocrtop' }, sel, tb,
+            h('button', { type: 'button', class: 'ocrdel', 'aria-label': 'حذف', onclick: function () { rows.splice(i, 1); draw(); } }, '✕')), op, dr, r.sp ? h('small', { class: 'hint' }, r.sp) : null));
         });
       }
       draw();
-      sh.appendChild(h('button', { class: 'btn light', onclick: function () { rows.push({ room: rows.length ? rows[rows.length - 1].room : roomNames[0], op: '', dr: '' }); draw(); } }, '+ إضافة حالة'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: function () { rows.push({ room: rows.length ? rows[rows.length - 1].room : roomNames[0], op: '', dr: '', sp: '', time: '' }); draw(); } }, '+ إضافة حالة'));
       sh.appendChild(h('p', { class: 'hint' }, 'هيتسجل الغرفة والعملية والاستشاري والتاريخ بس. الصورة بتتقري على جهازك وبتتمسح، ومبتترفعش على أي مكان. ما تكتبش أسماء مرضى.'));
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
-        var cases = rows.filter(function (r) { return r.op.trim(); }).map(function (r) { return { room: r.room, op: r.op.trim(), dr: window.OrOcr.twoNames(r.dr), date: dt.value || todayStr() }; });
+        document.activeElement && document.activeElement.blur && document.activeElement.blur();
+        if (list.querySelector('.tmin.bad')) { toast('في وقت مش مظبوط'); return; }
+        var cases = rows.filter(function (r) { return r.op.trim(); }).map(function (r) { return { room: r.room, op: r.op.trim(), dr: window.OrOcr.twoNames(r.dr), sp: r.sp, time: r.time || '', date: dt.value || todayStr() }; });
         if (!cases.length) { toast('مفيش حالات'); return; }
         end(); importSheet(cases);
       } }, 'حفظ'));
@@ -544,6 +574,7 @@
       var op = h('textarea', { class: 'opbox', placeholder: 'اكتب كل عملية في سطر\nمثال:\nاستئصال المرارة\nفتق إربي', maxlength: 600 }); op.value = entry ? entry.op : '';
       var dr = h('input', { value: entry ? entry.dr : '', placeholder: 'اسم الاستشاري (اختياري)', maxlength: 60 });
       var dt = h('input', { type: 'date', value: entry ? entry.date : (sessionStorage.getItem('or-lastdate') || todayStr()) });
+      var tmv = entry ? (entry.time || '') : '', tmb = timeBox(tmv, function (v) { tmv = v; });
       var curSt = entry ? stOf(entry) : 'booked';
       var stRow = h('div', { class: 'stchips' });
       var why = h('input', { value: entry && entry.why || '', placeholder: 'السبب (اختياري)', maxlength: 120 });
@@ -554,14 +585,15 @@
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
-      
+      if (entry) sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
       sh.appendChild(whyBox);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value) { toast('حدد التاريخ'); return; }
+        if (entry) { tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; } }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         lines.forEach(function (line, i) {
-          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (entry && i === 0) ? (entry.time || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
+          var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (entry && i === 0) ? (tmv || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
           if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.cs = ''; entry.sent = false; }
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });

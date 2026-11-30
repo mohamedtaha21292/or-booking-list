@@ -92,6 +92,16 @@
     }
     synced = now;
   }
+  function clearAll() {
+    var vis = state.entries.filter(orVisible);
+    if (!vis.length) { toast('مفيش حالات'); return; }
+    confirmBox('مسح كل الحالات المعروضة في الغرف (' + vis.length + ' حالة)؟', 'نعم، امسح الكل', function () {
+      var ids = {}; vis.forEach(function (e) { ids[e.id] = 1; });
+      state.entries = state.entries.filter(function (e) { return !ids[e.id]; });
+      Object.keys(pSel).forEach(function (k) { if (ids[k]) delete pSel[k]; });
+      save(); render(); toast('اتمسحت كل الحالات');
+    });
+  }
   function roomOf(id) { return state.rooms.filter(function (r) { return r.id === id; })[0]; }
   function entriesOf(id) { return state.entries.filter(function (e) { return e.room === id; }); }
   function unsent(id) { return state.entries.filter(function (e) { return !e.sent && (!id || e.room === id); }).length; }
@@ -262,7 +272,8 @@
     rest.appendChild(g);
     if (canEdit()) app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
-      h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع')));
+      h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع'),
+      h('button', { class: 'btn red', onclick: clearAll }, svg('trash', 20), 'مسح كل الحالات')));
     app.appendChild(authRow());
     app.appendChild(h('div', { class: 'hint' }, 'القائمة مشتركة بين كل الأجهزة · التعديل للمسؤول فقط'));
   }

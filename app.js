@@ -148,9 +148,14 @@
   window.addEventListener('focus', softRefresh);
   window.addEventListener('pageshow', function (ev) { if (ev.persisted) softRefresh(); });
 
+  /* Home button: if we came from the welcome screen, step back in history so the phone's back gesture stays in sync; otherwise replace the entry. */
+  function goHome() {
+    if (window.__fromWelcome && history.length > 1) { window.__fromWelcome = false; history.back(); return; }
+    location.replace(location.pathname + location.search + '#/home');
+  }
   function top(title, sub, backHash, iconName) {
     return h('div', { class: 'top' },
-      backHash ? h('button', { class: 'back', onclick: function () { go(backHash); }, 'aria-label': 'رجوع' }, svg('back', 24)) : h('span', { class: 'ico' }, svg(iconName || 'door', 30)),
+      backHash ? h('button', { class: 'back', onclick: function () { if (backHash === '#/home') goHome(); else go(backHash); }, 'aria-label': backHash === '#/home' ? 'الرئيسية' : 'رجوع' }, svg('back', 24)) : h('span', { class: 'ico' }, svg(iconName || 'door', 30)),
       h('h1', null, title), sub ? (typeof sub === 'string' ? h('small', null, sub) : sub) : null);
   }
 
@@ -161,7 +166,7 @@
       h('div', { class: 'wcard' },
         h('b', null, longDate(todayStr())),
         h('span', null, 'سجل العمليات'),
-        h('button', { class: 'wbtn', onclick: function () { sessionStorage.setItem('or-in', '1'); go('#/rooms'); } }, 'دخول')),
+        h('button', { class: 'wbtn', onclick: function () { sessionStorage.setItem('or-in', '1'); window.__fromWelcome = true; go('#/rooms'); } }, 'دخول')),
       h('div', { class: 'wnote' }, 'القائمة مشتركة بين كل الأجهزة — سجّل عمليتك وكل الفريق يشوفها.'),
       h('div', { class: 'wsig' },
         h('small', { class: 'wl' }, 'DESIGNED BY'),
@@ -212,7 +217,7 @@
     var n = unsent();
     var npost = state.entries.filter(function (e) { return stOf(e) === 'postponed' && roomOf(e.room); }).length;
     var tdAll = state.entries.filter(function (e) { return e.date === todayStr() && roomOf(e.room); });
-    app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', null, 'door'));
+    app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', '#/home', 'door'));
     var td0 = todayStr();
     var ndone = state.entries.filter(function (e) { return stOf(e) === 'done' && roomOf(e.room); }).length;
     var ntoday = state.entries.filter(function (e) { return roomOf(e.room) && orVisible(e); }).length;

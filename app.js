@@ -25,6 +25,7 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>'
   };
   var ROOM_ICONS = ['heart', 'activity', 'bed', 'clip', 'door', 'heart'];
+  var ROOM_ICON_PICK = ['heart', 'activity', 'bed', 'clip', 'door', 'cal', 'clock'];
   function svg(name, size, color) {
     var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size || 22); s.setAttribute('height', size || 22);
@@ -72,7 +73,8 @@
     (s.entries || []).forEach(function (e) { o.entries[e.id] = JSON.stringify(e); });
     return o;
   }
-  function canEdit() { return !!(window.ORCloud && ORCloud.isAdmin()); }
+  function canEdit() { return !!(window.ORCloud && (ORCloud.canManage ? ORCloud.canManage() : ORCloud.isAdmin())); }
+  function isManagerOnly() { return !!(window.ORCloud && ORCloud.isManager && ORCloud.isManager()); }
   function save() {
     mirror();
     if (!window.ORCloud || !cloudReady) return;
@@ -85,10 +87,20 @@
     /* Off-app alert: count only. No room name, doctor or case text leaves the app. */
     if (!adm && added) ORCloud.notify(added === 1 ? 'حجز جديد' : added + ' حجوزات جديدة');
     if (adm) {
-      state.rooms.forEach(function (r) { if (!synced.rooms[r.id]) ORCloud.setRoom(r); });
-      state.entries.forEach(function (e) { if (synced.entries[e.id] && synced.entries[e.id] !== now.entries[e.id]) ORCloud.updateEntry(e); });
-      Object.keys(synced.entries).forEach(function (id) { if (!now.entries[id]) ORCloud.deleteEntry(id); });
+      state.rooms.forEach(function (r) { if (synced.rooms[r.id] !== now.rooms[r.id]) ORCloud.setRoom(r); });
+      var upd = 0, del = 0;
+      state.entries.forEach(function (e) { if (synced.entries[e.id] && synced.entries[e.id] !== now.entries[e.id]) { ORCloud.updateEntry(e); upd++; } });
+      Object.keys(synced.entries).forEach(function (id) { if (!now.entries[id]) { ORCloud.deleteEntry(id); del++; } });
       Object.keys(synced.rooms).forEach(function (id) { if (!now.rooms[id]) ORCloud.deleteRoom(id); });
+      /* Supervision: supervisor actions ping the owner with actor + counts only. */
+      if (isManagerOnly()) {
+        var add2 = 0; state.entries.forEach(function (e) { if (!synced.entries[e.id]) add2++; });
+        var parts = [];
+        if (add2) parts.push('أضاف ' + add2);
+        if (upd) parts.push('عدّل ' + upd);
+        if (del) parts.push('مسح ' + del);
+        if (parts.length) ORCloud.notify('المشرف ' + String(ORCloud.email() || '').split('@')[0] + ': ' + parts.join(' · '));
+      }
     }
     synced = now;
   }
@@ -188,11 +200,22 @@
   function roomForm(room) {
     sheet(function (sh, close) {
       var inp = h('input', { value: room ? room.name : '', placeholder: 'اسم الغرفة', maxlength: 40 });
-      sh.appendChild(h('h2', null, room ? 'تعديل اسم الغرفة' : 'إضافة غرفة'));
+      sh.appendChild(h('h2', null, room ? 'تعديل الغرفة' : 'إضافة غرفة'));
       sh.appendChild(inp);
+      var cur = room && room.icon ? room.icon : '';
+      var icRow = h('div', { class: 'icrow' });
+      ROOM_ICON_PICK.forEach(function (ic) {
+        var b = h('button', { class: 'icpick' + (ic === cur ? ' on' : ''), 'aria-label': ic, onclick: function () {
+          cur = cur === ic ? '' : ic;
+          Array.prototype.forEach.call(icRow.children, function (c) { c.classList.toggle('on', c === b && cur === ic); });
+        } }, svg(ic, 22));
+        icRow.appendChild(b);
+      });
+      sh.appendChild(icRow);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         var v = inp.value.trim(); if (!v) { toast('اكتب اسم الغرفة'); return; }
-        if (room) room.name = v; else state.rooms.push({ id: 'r' + uid(), name: v });
+        if (room) { room.name = v; if (cur) room.icon = cur; else delete room.icon; }
+        else { var nr = { id: 'r' + uid(), name: v }; if (cur) nr.icon = cur; state.rooms.push(nr); }
         save(); close(); render();
       } }, 'حفظ'));
       setTimeout(function () { inp.focus(); }, 80);
@@ -260,7 +283,7 @@
       g.appendChild(h('div', { class: 'card', role: 'button', tabindex: 0, onclick: function () { go('#/room/' + r.id); } },
         canEdit() ? h('button', { class: 'dots', 'aria-label': 'خيارات', onclick: function (e) { e.stopPropagation(); roomMenu(r); } }, svg('dots', 22)) : null,
         nu ? h('span', { class: 'badge' }, nu) : null,
-        h('span', { class: 'ci' }, svg(ROOM_ICONS[i % ROOM_ICONS.length], 28)),
+        h('span', { class: 'ci' }, svg((r.icon && ICONS[r.icon]) ? r.icon : ROOM_ICONS[i % ROOM_ICONS.length], 28)),
         h('b', null, r.name),
         h('small', null, 'الليسته: ' + nu)));
     });
@@ -1102,8 +1125,8 @@
   function authRow() {
     if (!window.ORCloud) return h('div');
     var row = h('div', { class: 'authrow' });
-    if (ORCloud.isAdmin()) {
-      row.appendChild(h('span', { class: 'who' }, 'مسؤول · ' + ORCloud.email()));
+    if (ORCloud.isAdmin() || isManagerOnly()) {
+      row.appendChild(h('span', { class: 'who' }, (ORCloud.isAdmin() ? 'مسؤول · ' : 'مشرف · ') + ORCloud.email()));
       row.appendChild(h('button', { class: 'chip', onclick: function () { ORCloud.signOut(); } }, 'خروج'));
       if (window.Notification && Notification.permission === 'default') {
         row.appendChild(h('button', { class: 'chip on', onclick: function () { askNotify(); } }, 'تشغيل التنبيهات'));
@@ -1111,7 +1134,7 @@
     } else {
       row.appendChild(h('button', { class: 'chip', onclick: function () {
         ORCloud.signIn().catch(function () { toast('تعذر الدخول بحساب المسؤول'); });
-      } }, 'دخول المسؤول'));
+      } }, 'دخول المسؤول أو المشرف'));
     }
     return row;
   }

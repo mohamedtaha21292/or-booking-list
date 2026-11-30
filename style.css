@@ -224,3 +224,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .imptx small { font-family: inherit; font-size: 12px; }
 .sheet > .gh { font-family: inherit; font-weight: 700; color: #0f5a63; padding: 4px 2px; }
 .ocrtop input.tmin { width: 76px; }
+.icrow { display: flex; gap: 8px; margin: 10px 0 2px; flex-wrap: wrap; }
+.icpick { min-width: 48px; min-height: 48px; border: 2px solid #d5e4e4; border-radius: 14px; background: #fff; color: #6b8a90; display: grid; place-items: center; }
+.icpick.on { border-color: #2a5a60; background: #e3f0f0; color: #2a5a60; }

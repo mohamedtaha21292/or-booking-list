@@ -9,9 +9,11 @@
     appId: '1:996959193080:web:c274a25f1599c63db8f80d'
   };
   var ADMIN_EMAIL = 'mohamedtaha21292@gmail.com';
+  /* Supervisor (مشرف) emails: near-owner rights in the app. Filled only by owner decision. */
+  var MANAGER_EMAILS = [];
   var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
 
-  var db = null, auth = null, admin = false, email = '';
+  var db = null, auth = null, admin = false, manager = false, email = '';
   var rooms = null, entries = null, onData = null, onAuth = null, started = false;
 
   function keys(e) {
@@ -40,7 +42,9 @@
       auth = firebase.auth();
       try { db.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
       auth.onAuthStateChanged(function (u) {
-        admin = !!u && String(u.email || '').toLowerCase() === ADMIN_EMAIL;
+        var em = u ? String(u.email || '').toLowerCase() : '';
+        admin = !!u && em === ADMIN_EMAIL;
+        manager = !admin && !!u && MANAGER_EMAILS.indexOf(em) >= 0;
         email = u ? (u.email || '') : '';
         if (onAuth) onAuth(admin, email);
       });
@@ -74,19 +78,19 @@
     return db.collection('or_entries').doc(String(e.id)).set(withFrom(e)).catch(function () {});
   }
   function updateEntry(e) {
-    if (!db || !admin) return Promise.resolve();
+    if (!db || !(admin || manager)) return Promise.resolve();
     return db.collection('or_entries').doc(String(e.id)).set(withFrom(e)).catch(function () {});
   }
   function deleteEntry(id) {
-    if (!db || !admin) return Promise.resolve();
+    if (!db || !(admin || manager)) return Promise.resolve();
     return db.collection('or_entries').doc(String(id)).delete().catch(function () {});
   }
   function setRoom(r) {
-    if (!db || !admin) return Promise.resolve();
-    return db.collection('or_rooms').doc(String(r.id)).set({ id: String(r.id), name: String(r.name || '') }).catch(function () {});
+    if (!db || !(admin || manager)) return Promise.resolve();
+    return db.collection('or_rooms').doc(String(r.id)).set({ id: String(r.id), name: String(r.name || ''), icon: String(r.icon || '') }).catch(function () {});
   }
   function deleteRoom(id) {
-    if (!db || !admin) return Promise.resolve();
+    if (!db || !(admin || manager)) return Promise.resolve();
     return db.collection('or_rooms').doc(String(id)).delete().catch(function () {});
   }
   function notify(text) {
@@ -97,6 +101,8 @@
   window.ORCloud = {
     init: init, signIn: signIn, signOut: signOut,
     isAdmin: function () { return admin; },
+    isManager: function () { return manager; },
+    canManage: function () { return admin || manager; },
     ntfyUrl: NTFY,
     email: function () { return email; },
     addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,

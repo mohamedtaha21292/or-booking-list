@@ -1,0 +1,64 @@
+/* Turns OCR words (with boxes) into OR cases. Pure function, no storage. */
+(function (root) {
+  var PRE = /^(el|al|abo|abu|abd|abdel|abdul|abdal|ال.*)$/i;
+  function twoNames(s) {
+    var w = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    var units = [], cur = [];
+    w.forEach(function (t) { cur.push(t); if (!(PRE.test(t) && /^(el|al|abo|abu|abd|abdel|abdul|abdal)$/i.test(t) || /^ال$/.test(t))) { units.push(cur.join(' ')); cur = []; } });
+    if (cur.length) units.push(cur.join(' '));
+    return units.slice(0, 2).join(' ');
+  }
+  function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
+  function parseDate(t) {
+    var m = String(t).match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d\d)/); if (!m) return '';
+    var a = +m[1], b = +m[2], mo = a, d = b;
+    if (a > 12 && b <= 12) { d = a; mo = b; }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    return m[3] + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+  }
+  function parseWords(words) {
+    words = words.filter(function (w) { return w.text && w.text.trim(); });
+    var hs = median(words.map(function (w) { return w.y1 - w.y0; })) || 10;
+    words.sort(function (a, b) { return (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2; });
+    var lines = [];
+    words.forEach(function (w) {
+      var cy = (w.y0 + w.y1) / 2, L = lines[lines.length - 1];
+      if (L && Math.abs(cy - L.cy) < hs * 0.6) { L.w.push(w); L.cy = (L.cy * (L.w.length - 1) + cy) / L.w.length; }
+      else lines.push({ cy: cy, w: [w] });
+    });
+    var room = '', cases = [], dates = {};
+    lines.forEach(function (L) {
+      L.w.sort(function (a, b) { return a.x0 - b.x0; });
+      var txt = L.w.map(function (w) { return w.text; }).join(' ');
+      var hm = txt.match(/^\W*(?:OR|0R|QR)\s*[-:]?\s*([1-9]\d?)\W*$/i);
+      if (hm) { room = 'OR ' + (+hm[1]); return; }
+      var di = -1;
+      for (var i = 0; i < L.w.length; i++) if (parseDate(L.w[i].text)) { di = i; break; }
+      var date = '', rest;
+      if (di >= 0) {
+        date = parseDate(L.w[di].text); dates[date] = (dates[date] || 0) + 1;
+        rest = L.w.slice(di + 1);
+        /* the date text can glue to the procedure's first word: keep that rest */
+        var glued = L.w[di].text.replace(/^.*?20\d\d\W*/, '');
+        if (glued && /[A-Za-z]/.test(glued)) rest.unshift({ text: glued, x0: L.w[di].x1, x1: L.w[di].x1, y0: 0, y1: 0, glue: 1 });
+      } else return;
+      rest.forEach(function (w) { w.text = w.text.replace(/^[\[\]|!]+/, '').replace(/[\[\]|]+$/, ''); });
+      rest = rest.filter(function (w) { return w.text; });
+      if (!rest.length) return;
+      var gaps = [];
+      for (var k = 1; k < rest.length; k++) gaps.push({ g: rest[k].x0 - rest[k - 1].x1, at: k });
+      var big = gaps.filter(function (g) { return g.g > hs * 2.2; });
+      var groups = [], from = 0;
+      big.forEach(function (g) { groups.push(rest.slice(from, g.at)); from = g.at; });
+      groups.push(rest.slice(from));
+      function j(a) { return a.map(function (w) { return w.text; }).join(' ').replace(/\s+/g, ' ').trim(); }
+      var op = j(groups[0] || []), dr = groups.length > 1 ? j(groups[1]) : '';
+      cases.push({ room: room || 'OR 1', op: op, dr: twoNames(dr), date: date, rooms: room ? 1 : 0 });
+    });
+    var ds = Object.keys(dates).sort(function (a, b) { return dates[b] - dates[a]; });
+    var nr = 0, seen = {}; cases.forEach(function (c) { if (c.rooms && !seen[c.room]) { seen[c.room] = 1; nr++; } });
+    return { cases: cases, date: ds[0] || '', headings: nr };
+  }
+  var api = { parseWords: parseWords, twoNames: twoNames };
+  if (typeof module !== 'undefined') module.exports = api; else root.OrOcr = api;
+})(typeof window !== 'undefined' ? window : this);

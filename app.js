@@ -252,7 +252,8 @@
     if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
     rest.appendChild(h('div', { class: 'row2' },
-      h('button', { class: 'btn light', onclick: importList }, svg('copy', 20), 'استيراد ليستة (Excel)')));
+      h('button', { class: 'btn light', onclick: importList }, svg('copy', 20), 'استيراد ليستة (Excel)'),
+      h('button', { class: 'btn light', onclick: importPhoto }, svg('copy', 20), 'استيراد من صورة')));
     rest.appendChild(g);
     if (canEdit()) app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
@@ -354,7 +355,7 @@
       var op = txt(3).trim(); if (!op) return;
       var d = toDateStr(row[2]) || lastDate; if (!d) return;
       lastDate = d;
-      cases.push({ room: roomName || 'OR 1', op: op, dr: txt(4).trim(), date: d });
+      cases.push({ room: roomName || 'OR 1', op: op, dr: window.OrOcr.twoNames(txt(4).trim()), date: d });
     });
     return cases;
   }
@@ -421,6 +422,110 @@
       }).catch(function () { toast('مش عارف أقرا الملف'); });
     });
     f.click();
+  }
+
+  /* ---- Photo list import (free, on-device OCR) ---------------------------
+     The photo is read in this browser only (Tesseract, files served from this
+     site). It is never uploaded or stored. Only room, procedure, surgeon (two
+     names) and date are kept, and the user fixes them in a preview first. */
+  var tessLoad = null;
+  function loadTess() {
+    if (window.Tesseract) return Promise.resolve();
+    if (!tessLoad) tessLoad = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = './tess/tesseract.min.js';
+      s.onload = ok; s.onerror = function () { tessLoad = null; no(new Error('load')); }; document.head.appendChild(s);
+    });
+    return tessLoad;
+  }
+  function prepCanvas(bmp, bin) {
+    var w = bmp.width, hh = bmp.height, k = 1;
+    if (w < 2200) k = 2200 / w; else if (w > 3000) k = 3000 / w;
+    var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(hh * k);
+    var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    var im = cx.getImageData(0, 0, cv.width, cv.height), d = im.data, hist = new Array(256).fill(0), n = cv.width * cv.height, i;
+    for (i = 0; i < d.length; i += 4) { var g = Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114); d[i] = g; hist[g]++; }
+    var lo = 0, hi = 255, acc = 0;
+    for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * 0.01) { lo = i; break; } }
+    acc = 0; for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc > n * 0.01) { hi = i; break; } }
+    var span = Math.max(1, hi - lo);
+    for (i = 0; i < d.length; i += 4) {
+      var v = Math.max(0, Math.min(255, (d[i] - lo) * 255 / span));
+      if (bin) v = v > 150 ? 255 : 0;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    cx.putImageData(im, 0, 0); return cv;
+  }
+  function ocrWords(res) {
+    var out = [];
+    (res.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (p) { p.lines.forEach(function (l) { l.words.forEach(function (x) {
+      out.push({ text: x.text, x0: x.bbox.x0, x1: x.bbox.x1, y0: x.bbox.y0, y1: x.bbox.y1 });
+    }); }); }); });
+    return out;
+  }
+  function importPhoto() {
+    var f = h('input', { type: 'file', accept: 'image/*' });
+    f.addEventListener('change', function () {
+      var file = f.files[0]; if (!file) return;
+      var url = URL.createObjectURL(file), worker = null;
+      var done = function () { if (worker) { try { worker.terminate(); } catch (e) {} } };
+      var bar = h('div', { class: 'toast' }, 'جاري قراءة الصورة... (ممكن تاخد دقيقة)'); document.body.appendChild(bar);
+      var say = function (m) { bar.textContent = m; };
+      loadTess().then(function () {
+        var abs = function (p) { return new URL(p, location.href).href; };
+        return window.Tesseract.createWorker('eng', 1, { workerPath: abs('./tess/worker.min.js'), corePath: abs('./tess/'), langPath: abs('./tess/'), gzip: true });
+      }).then(function (w) {
+        worker = w;
+        return w.setParameters({ tessedit_pageseg_mode: '11' }).then(function () { return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return createImageBitmap(file); }); });
+      }).then(function (bmp) {
+        var best = null;
+        function pass(bin, msg) {
+          say(msg);
+          return worker.recognize(prepCanvas(bmp, bin), {}, { blocks: true }).then(function (res) {
+            var o = window.OrOcr.parseWords(ocrWords(res)); o.score = o.cases.length + 3 * o.headings;
+            if (!best || o.score > best.score) best = o;
+          });
+        }
+        return pass(false, 'قراءة الصورة (1/2)...').then(function () { return pass(true, 'قراءة الصورة (2/2)...'); }).then(function () { bar.remove(); done(); photoPreview(best, url); });
+      }).catch(function () { bar.remove(); done(); URL.revokeObjectURL(url); toast('مش عارف أقرا الصورة — جرّب ملف الـ Excel'); });
+    });
+    f.click();
+  }
+  function photoPreview(o, url) {
+    var rows = o.cases.map(function (c) { return { room: c.room, op: c.op, dr: c.dr }; });
+    var roomNames = state.rooms.map(function (r) { return r.name; });
+    var date = o.date || todayStr();
+    sheet(function (sh, close) {
+      var end = function () { URL.revokeObjectURL(url); close(); };
+      sh.appendChild(h('h2', null, 'استيراد من صورة'));
+      var img = h('img', { class: 'ocrimg', alt: 'الصورة', src: url }); sh.appendChild(img);
+      sh.appendChild(h('p', { class: 'ocrwarn' }, 'القراءة من الصورة مش مضمونة: ممكن تغلط في حرف أو تفوّت صف. قارن بالصورة وصحّح أو ضيف الناقص قبل ما تحفظ.'));
+      var dt = h('input', { type: 'date', value: date });
+      sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
+      var count = h('p', { class: 'hint' }), list = h('div');
+      sh.appendChild(count); sh.appendChild(list);
+      function draw() {
+        count.textContent = 'عدد الحالات: ' + rows.length + (o.headings ? '' : ' · مقدرتش أقرا عناوين الغرف، راجع الغرفة في كل صف');
+        list.innerHTML = '';
+        rows.forEach(function (r, i) {
+          var sel = h('select', { onchange: function () { r.room = sel.value; } });
+          roomNames.forEach(function (n) { var op = h('option', { value: n }, n); if (n === r.room) op.selected = true; sel.appendChild(op); });
+          if (roomNames.indexOf(r.room) < 0) { r.room = roomNames[0] || r.room; sel.value = r.room; }
+          var op = h('textarea', { class: 'ocrop', placeholder: 'العملية', oninput: function () { r.op = op.value; } }); op.value = r.op;
+          var dr = h('input', { placeholder: 'الاستشاري (اسمين)', value: r.dr, oninput: function () { r.dr = dr.value; } });
+          list.appendChild(h('div', { class: 'ocrrow' }, h('div', { class: 'ocrtop' }, sel,
+            h('button', { type: 'button', class: 'ocrdel', 'aria-label': 'حذف', onclick: function () { rows.splice(i, 1); draw(); } }, '✕')), op, dr));
+        });
+      }
+      draw();
+      sh.appendChild(h('button', { class: 'btn light', onclick: function () { rows.push({ room: rows.length ? rows[rows.length - 1].room : roomNames[0], op: '', dr: '' }); draw(); } }, '+ إضافة حالة'));
+      sh.appendChild(h('p', { class: 'hint' }, 'هيتسجل الغرفة والعملية والاستشاري والتاريخ بس. الصورة بتتقري على جهازك وبتتمسح، ومبتترفعش على أي مكان. ما تكتبش أسماء مرضى.'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () {
+        var cases = rows.filter(function (r) { return r.op.trim(); }).map(function (r) { return { room: r.room, op: r.op.trim(), dr: window.OrOcr.twoNames(r.dr), date: dt.value || todayStr() }; });
+        if (!cases.length) { toast('مفيش حالات'); return; }
+        end(); importSheet(cases);
+      } }, 'حفظ'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: end }, 'إلغاء'));
+    });
   }
 
   function entryForm(room, entry) {

@@ -52,7 +52,10 @@
       big.forEach(function (g) { groups.push(rest.slice(from, g.at)); from = g.at; });
       groups.push(rest.slice(from));
       function j(a) { return a.map(function (w) { return w.text; }).join(' ').replace(/\s+/g, ' ').trim(); }
+      /* a procedure ends with a bracket like (MAJ); if it does not, the gap was inside the text, so join the next group */
+      while (groups.length > 1 && !/\)\W*$/.test(j(groups[0]))) { groups[0] = groups[0].concat(groups[1]); groups.splice(1, 1); }
       var op = j(groups[0] || []), dr = groups.length > 1 ? j(groups[1]) : '';
+      dr = dr.replace(/^[lI1]+(?=el\b)/, '');
       cases.push({ room: room || 'OR 1', op: op, dr: twoNames(dr), date: date, rooms: room ? 1 : 0 });
     });
     var ds = Object.keys(dates).sort(function (a, b) { return dates[b] - dates[a]; });

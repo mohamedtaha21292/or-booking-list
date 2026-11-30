@@ -504,7 +504,8 @@
       var count = h('p', { class: 'hint' }), list = h('div');
       sh.appendChild(count); sh.appendChild(list);
       function draw() {
-        count.textContent = 'عدد الحالات: ' + rows.length + (o.headings ? '' : ' · مقدرتش أقرا عناوين الغرف، راجع الغرفة في كل صف');
+        var nodr = rows.filter(function (r) { return !r.dr; }).length;
+        count.textContent = 'عدد الحالات: ' + rows.length + (o.headings ? '' : ' · مقدرتش أقرا عناوين الغرف، راجع الغرفة في كل صف') + (rows.length && nodr > rows.length / 2 ? ' · أغلب الصفوف من غير استشاري: الصورة مش واضحة، صوّرها أقرب وأحدّ' : '');
         list.innerHTML = '';
         rows.forEach(function (r, i) {
           var sel = h('select', { onchange: function () { r.room = sel.value; } });

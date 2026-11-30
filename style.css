@@ -208,3 +208,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ocrtop select { flex: 1; }
 .ocrdel { border: 0; background: #fbe3e0; color: #b3261e; border-radius: 10px; width: 38px; height: 38px; font-size: 16px; }
 .sheet textarea.ocrop { min-height: 64px; line-height: 1.5; resize: none; }
+
+.sheet textarea.ocrop, .ocrrow input, .ocrrow select { font-family: inherit; font-size: 15px; }

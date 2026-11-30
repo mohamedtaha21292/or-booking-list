@@ -76,12 +76,14 @@
   function save() {
     mirror();
     if (!window.ORCloud || !cloudReady) return;
-    var now = snapOf(state), adm = canEdit();
+    var now = snapOf(state), adm = canEdit(), added = 0;
     state.entries.forEach(function (e) {
       if (synced.entries[e.id]) return;
       ORCloud.addEntry(e);
-      if (!adm) { var r = roomOf(e.room); ORCloud.notify((r ? r.name + ' · ' : '') + (e.op || '')); }
+      if (!adm) added++;
     });
+    /* Off-app alert: count only. No room name, doctor or case text leaves the app. */
+    if (!adm && added) ORCloud.notify(added === 1 ? 'حجز جديد' : added + ' حجوزات جديدة');
     if (adm) {
       state.rooms.forEach(function (r) { if (!synced.rooms[r.id]) ORCloud.setRoom(r); });
       state.entries.forEach(function (e) { if (synced.entries[e.id] && synced.entries[e.id] !== now.entries[e.id]) ORCloud.updateEntry(e); });

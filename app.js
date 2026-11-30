@@ -486,6 +486,7 @@
     var t = /^(\d{1,2}):(\d{2})$/.exec(e.time || '');
     return t ? (+t[1]) * 60 + (+t[2]) : null;
   }
+  function nCases(n) { return n + (n === 1 ? ' حالة' : n <= 10 ? ' حالات' : ' حالة'); }
   function earliest(list) {
     var mn = null; list.forEach(function (e) { var s = sched(e); if (s !== null && (mn === null || s < mn)) mn = s; });
     return mn === null ? '' : pad(Math.floor(mn / 60)) + ':' + pad(mn % 60);
@@ -593,7 +594,7 @@
             if (r.t === 'c') {
               var cm = ry + r.hh / 2;
               if (r.tm) { ctx.fillStyle = '#1b6f78'; rr(ctx, 92, cm - 22, 112, 44, 22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.direction = 'ltr'; ctx.font = F(26); ctx.fillText(r.tm, 148, cm + 9); ctx.direction = 'rtl'; }
-              ctx.fillStyle = '#e1f0ef'; rr(ctx, 214, cm - 20, 150, 40, 20); ctx.fill(); ctx.fillStyle = '#0f5a63'; ctx.textAlign = 'center'; ctx.font = F(24); ctx.fillText(r.d.list.length + ' عملية', 289, cm + 8);
+              ctx.fillStyle = '#e1f0ef'; rr(ctx, 214, cm - 20, 150, 40, 20); ctx.fill(); ctx.fillStyle = '#0f5a63'; ctx.textAlign = 'center'; ctx.font = F(24); ctx.fillText(nCases(r.d.list.length), 289, cm + 8);
               ctx.textAlign = 'right'; ctx.fillStyle = '#123c42'; ctx.font = F(32); ctx.fillText(r.d.name ? 'د. ' + r.d.name : 'بدون استشاري', 770, cm + 11);
               ctx.setLineDash([6, 6]); ctx.strokeStyle = '#dbe8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(92, ry + r.hh); ctx.lineTo(782, ry + r.hh); ctx.stroke(); ctx.setLineDash([]);
               ry += r.hh; return;
@@ -641,7 +642,7 @@
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
       byDoctor(g.list).forEach(function (d) {
-        if (opt && opt.compact) { var et = earliest(d.list); t += (et ? et + ' - ' : '') + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' - ' + d.list.length + ' عملية\n'; return; }
+        if (opt && opt.compact) { var et = earliest(d.list); t += (et ? et + ' - ' : '') + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' - ' + nCases(d.list.length) + '\n'; return; }
         t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
         d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + e.op + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
       });

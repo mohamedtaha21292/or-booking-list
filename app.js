@@ -57,15 +57,39 @@
   function longDate(s) { var d = parseD(s); return DAYS[d.getDay()] + '، ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
 
   var state;
+  var synced = { rooms: {}, entries: {} };
+  var cloudReady = false;
+  function defaultRooms() { var r = []; for (var i = 1; i <= 6; i++) r.push({ id: 'r' + i, name: 'OR ' + i }); return r; }
   function load() {
     try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
-    if (!state || !state.rooms) {
-      state = { rooms: [], entries: [] };
-      for (var i = 1; i <= 6; i++) state.rooms.push({ id: 'r' + i, name: 'OR ' + i });
-      save();
-    }
+    if (!state || !state.rooms || !state.rooms.length) state = { rooms: defaultRooms(), entries: (state && state.entries) || [] };
+    if (!state.entries) state.entries = [];
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('تعذر الحفظ على الجهاز'); } }
+  function mirror() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function snapOf(s) {
+    var o = { rooms: {}, entries: {} };
+    (s.rooms || []).forEach(function (r) { o.rooms[r.id] = JSON.stringify(r); });
+    (s.entries || []).forEach(function (e) { o.entries[e.id] = JSON.stringify(e); });
+    return o;
+  }
+  function canEdit() { return !!(window.ORCloud && ORCloud.isAdmin()); }
+  function save() {
+    mirror();
+    if (!window.ORCloud || !cloudReady) return;
+    var now = snapOf(state), adm = canEdit();
+    state.entries.forEach(function (e) {
+      if (synced.entries[e.id]) return;
+      ORCloud.addEntry(e);
+      if (!adm) { var r = roomOf(e.room); ORCloud.notify((r ? r.name + ' · ' : '') + (e.op || '')); }
+    });
+    if (adm) {
+      state.rooms.forEach(function (r) { if (!synced.rooms[r.id]) ORCloud.setRoom(r); });
+      state.entries.forEach(function (e) { if (synced.entries[e.id] && synced.entries[e.id] !== now.entries[e.id]) ORCloud.updateEntry(e); });
+      Object.keys(synced.entries).forEach(function (id) { if (!now.entries[id]) ORCloud.deleteEntry(id); });
+      Object.keys(synced.rooms).forEach(function (id) { if (!now.rooms[id]) ORCloud.deleteRoom(id); });
+    }
+    synced = now;
+  }
   function roomOf(id) { return state.rooms.filter(function (r) { return r.id === id; })[0]; }
   function entriesOf(id) { return state.entries.filter(function (e) { return e.room === id; }); }
   function unsent(id) { return state.entries.filter(function (e) { return !e.sent && (!id || e.room === id); }).length; }
@@ -136,7 +160,7 @@
         h('b', null, longDate(todayStr())),
         h('span', null, 'سجل العمليات'),
         h('button', { class: 'wbtn', onclick: function () { sessionStorage.setItem('or-in', '1'); go('#/rooms'); } }, 'دخول')),
-      h('div', { class: 'wnote' }, 'بياناتك محفوظة على جهازك فقط — بدون حسابات.'),
+      h('div', { class: 'wnote' }, 'القائمة مشتركة بين كل الأجهزة — سجّل عمليتك وكل الفريق يشوفها.'),
       h('div', { class: 'wsig' },
         h('small', { class: 'wl' }, 'DESIGNED BY'),
         h('div', { class: 'wcols' },
@@ -217,19 +241,20 @@
     state.rooms.forEach(function (r, i) {
       var all = entriesOf(r.id), td = all.filter(function (e) { return e.date === todayStr() && !roomHidden(e); }).length, nu = all.filter(orVisible).length;
       g.appendChild(h('div', { class: 'card', role: 'button', tabindex: 0, onclick: function () { go('#/room/' + r.id); } },
-        h('button', { class: 'dots', 'aria-label': 'خيارات', onclick: function (e) { e.stopPropagation(); roomMenu(r); } }, svg('dots', 22)),
+        canEdit() ? h('button', { class: 'dots', 'aria-label': 'خيارات', onclick: function (e) { e.stopPropagation(); roomMenu(r); } }, svg('dots', 22)) : null,
         nu ? h('span', { class: 'badge' }, nu) : null,
         h('span', { class: 'ci' }, svg(ROOM_ICONS[i % ROOM_ICONS.length], 28)),
         h('b', null, r.name),
         h('small', null, 'اليوم: ' + td)));
     });
-    g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
+    if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
     rest.appendChild(g);
-    app.appendChild(h('div', { class: 'row2' },
+    if (canEdit()) app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
       h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع')));
-    app.appendChild(h('div', { class: 'hint' }, 'البيانات محفوظة على جهازك فقط'));
+    app.appendChild(authRow());
+    app.appendChild(h('div', { class: 'hint' }, 'القائمة مشتركة بين كل الأجهزة · التعديل للمسؤول فقط'));
   }
 
   function backup() {
@@ -350,7 +375,7 @@
     list.forEach(function (e) {
       if (e.date !== cur) { cur = e.date; app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur))); }
       var room = roomOf(e.room);
-      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
         h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e)), delIcon(e)));
     });
@@ -370,7 +395,7 @@
   function entryRow(room, e, showRoom) {
     var k = stOf(e), sub = [e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
     if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
-    return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+    return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
       e.time ? h('span', { class: 'tm' }, e.time) : null,
       h('span', { class: 'tx' }, h('b', null, e.op), sub ? h('span', null, sub) : null, whyEl(e)),
       (k !== 'booked') ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
@@ -393,7 +418,7 @@
         parent.appendChild(card);
       }
       var k = stOf(e), room = roomOf(e.room);
-      card.appendChild(h('div', { class: 'gr', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+      card.appendChild(h('div', { class: 'gr', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
         h('span', { class: 'tx' }, h('b', null, e.op), showRoom ? h('span', null, room.name) : null, whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
@@ -438,14 +463,14 @@
       }
       var k = stOf(e), room = roomOf(e.room), sub = [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ');
       function setS(s2) { return function (ev) { ev.stopPropagation(); touched[e.id] = 1; setStatus(e, s2 === k ? 'booked' : s2, render); }; }
-      app.appendChild(h('div', { class: 'entry' + (k !== 'booked' ? ' dn' : ''), style: k !== 'booked' ? 'border-inline-start:6px solid ' + ST[k].c : '', role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
+      app.appendChild(h('div', { class: 'entry' + (k !== 'booked' ? ' dn' : ''), style: k !== 'booked' ? 'border-inline-start:6px solid ' + ST[k].c : '', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
         h('span', { class: 'tx' }, h('b', null, e.op), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
-        h('div', { class: 'sts four' }, ['done', 'cancelled', 'postponed'].map(function (s2) {
+        canEdit() ? h('div', { class: 'sts four' }, ['done', 'cancelled', 'postponed'].map(function (s2) {
           var on = s2 === k;
           return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s2].c + ';border-color:' + ST[s2].c + ';color:#fff' : 'color:' + ST[s2].c, onclick: setS(s2) }, svg(SI[s2], 17), ST[s2].l);
-        }).concat([h('button', { class: 'stb delb', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 17), 'حذف')]))));
+        }).concat([h('button', { class: 'stb delb', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 17), 'حذف')])) : null));
     });
   }
 
@@ -468,6 +493,7 @@
     function tomorrow() { var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function drawBar() {
       bar.innerHTML = '';
+      if (!canEdit()) return;
       var n = nsel();
       bar.appendChild(h('button', { class: 'chip', onclick: function () { if (n === list.length) pSel = {}; else list.forEach(function (e) { pSel[e.id] = 1; }); draw(); } }, n === list.length ? 'إلغاء التحديد' : 'تحديد الكل'));
       bar.appendChild(h('button', { class: 'btn', disabled: n ? null : 'disabled', style: n ? '' : 'opacity:.45', onclick: function () { if (nsel()) move(tomorrow()); } }, svg('cal', 20), n ? 'نقل ' + n + ' للغد' : 'اختار العمليات'));
@@ -752,5 +778,82 @@
     if (hsh === '#/rooms') return rooms();
     welcome();
   }
+  function authRow() {
+    if (!window.ORCloud) return h('div');
+    var row = h('div', { class: 'authrow' });
+    if (ORCloud.isAdmin()) {
+      row.appendChild(h('span', { class: 'who' }, 'مسؤول · ' + ORCloud.email()));
+      row.appendChild(h('button', { class: 'chip', onclick: function () { ORCloud.signOut(); } }, 'خروج'));
+      if (window.Notification && Notification.permission === 'default') {
+        row.appendChild(h('button', { class: 'chip on', onclick: function () { askNotify(); } }, 'تشغيل التنبيهات'));
+      }
+    } else {
+      row.appendChild(h('button', { class: 'chip', onclick: function () {
+        ORCloud.signIn().catch(function () { toast('تعذر الدخول بحساب المسؤول'); });
+      } }, 'دخول المسؤول'));
+    }
+    return row;
+  }
+  function beep() {
+    try {
+      var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      var c = new A(), o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination); o.frequency.value = 880; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.2, c.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.35);
+      o.start(); o.stop(c.currentTime + 0.36);
+    } catch (e) {}
+  }
+  function announce(list) {
+    var r = list[0] ? roomOf(list[0].room) : null;
+    var txt = list.length === 1 ? ((r ? r.name + ' · ' : '') + (list[0].op || '')) : (list.length + ' حالات جديدة');
+    toast('حالة جديدة · ' + txt);
+    beep();
+    if (window.Notification && Notification.permission === 'granted' && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(function (reg) {
+        try { reg.showNotification('OR Booking · حالة جديدة', { body: txt, icon: './icon-192.png', tag: 'or-new', renotify: true }); } catch (e) {}
+      });
+    }
+  }
+  function askNotify() {
+    if (!window.Notification) { toast('المتصفح لا يدعم التنبيهات'); return; }
+    Notification.requestPermission().then(function (p) {
+      if (p === 'granted') { toast('تم تشغيل التنبيهات'); render(); }
+      else { toast('التنبيهات مرفوضة من إعدادات المتصفح'); }
+    });
+  }
+  function askUpload(local) {
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, 'رفع البيانات المشتركة'));
+      sh.appendChild(h('div', { class: 'hint' }, 'في ' + local.entries.length + ' عملية على هذا الجهاز. أرفعها للقائمة المشتركة؟'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () {
+        close();
+        local.entries.forEach(function (e) { ORCloud.addEntry(e); });
+        local.rooms.forEach(function (r) { ORCloud.setRoom(r); });
+        toast('تم رفع ' + local.entries.length + ' عملية');
+      } }, 'نعم، ارفعها'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'لا، ابدأ من القائمة المشتركة'));
+    });
+  }
+  function applyCloud(d) {
+    var prev = snapOf(state);
+    var local = { rooms: state.rooms.slice(), entries: state.entries.slice() };
+    var first = !cloudReady;
+    var roomsIn = (d.rooms && d.rooms.length) ? d.rooms.slice() : defaultRooms();
+    state = { rooms: roomsIn, entries: (d.entries || []).slice() };
+    cloudReady = true;
+    synced = snapOf(state);
+    mirror();
+    var fresh = first ? [] : (d.entries || []).filter(function (e) { return !prev.entries[e.id]; });
+    if (fresh.length) announce(fresh);
+    if (first && canEdit() && !(d.entries || []).length && local.entries.length) askUpload(local);
+    softRefresh();
+  }
   load(); render();
+  if (window.ORCloud) {
+    ORCloud.init(applyCloud, function () { softRefresh(); });
+  } else {
+    cloudReady = true;
+  }
 })();

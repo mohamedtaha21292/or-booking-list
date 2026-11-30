@@ -1,0 +1,104 @@
+/* Shared store for the OR booking list.
+   Data lives in Firestore (project endoscopy-booking-b0297).
+   Everyone can read and add a case; only the owner's Google account can edit, delete or manage rooms. */
+(function () {
+  var CFG = {
+    apiKey: 'AIzaSyAb68KhHL0AaAPY4fGfoqEsBQtH8gg9lHI',
+    authDomain: 'endoscopy-booking-b0297.firebaseapp.com',
+    projectId: 'endoscopy-booking-b0297',
+    appId: '1:996959193080:web:c274a25f1599c63db8f80d'
+  };
+  var ADMIN_EMAIL = 'mohamedtaha21292@gmail.com';
+  var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
+
+  var db = null, auth = null, admin = false, email = '';
+  var rooms = null, entries = null, onData = null, onAuth = null, started = false;
+
+  function keys(e) {
+    return {
+      id: String(e.id), room: String(e.room || ''), op: String(e.op || ''), dr: String(e.dr || ''),
+      date: String(e.date || ''), time: String(e.time || ''), status: String(e.status || 'booked'),
+      sent: !!e.sent, why: String(e.why || ''), at: Number(e.at || Date.now()), cs: String(e.cs || '')
+    };
+  }
+  function withFrom(e) {
+    var o = keys(e);
+    if (e.from) o.from = String(e.from);
+    if (e.doneAt) o.doneAt = Number(e.doneAt);
+    return o;
+  }
+  function fire() {
+    if (!started || rooms === null || entries === null) return;
+    onData({ rooms: rooms, entries: entries });
+  }
+  function init(cbData, cbAuth) {
+    onData = cbData; onAuth = cbAuth;
+    if (!window.firebase || !firebase.initializeApp) { rooms = []; entries = []; started = true; fire(); return; }
+    try {
+      firebase.initializeApp(CFG);
+      db = firebase.firestore();
+      auth = firebase.auth();
+      try { db.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
+      auth.onAuthStateChanged(function (u) {
+        admin = !!u && String(u.email || '').toLowerCase() === ADMIN_EMAIL;
+        email = u ? (u.email || '') : '';
+        if (onAuth) onAuth(admin, email);
+      });
+      db.collection('or_rooms').onSnapshot(function (s) {
+        rooms = s.docs.map(function (d) { return d.data(); });
+        fire();
+      }, function () { rooms = rooms || []; fire(); });
+      db.collection('or_entries').onSnapshot(function (s) {
+        entries = s.docs.map(function (d) { return d.data(); });
+        started = true;
+        fire();
+      }, function () { entries = entries || []; started = true; fire(); });
+    } catch (e) {
+      rooms = []; entries = []; started = true; fire();
+    }
+  }
+  function signIn() {
+    if (!auth) return Promise.reject(new Error('no auth'));
+    var p = new firebase.auth.GoogleAuthProvider();
+    return auth.signInWithPopup(p).catch(function (err) {
+      if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+        return auth.signInWithRedirect(p);
+      }
+      throw err;
+    });
+  }
+  function signOut() { return auth ? auth.signOut() : Promise.resolve(); }
+
+  function addEntry(e) {
+    if (!db) return Promise.resolve();
+    return db.collection('or_entries').doc(String(e.id)).set(withFrom(e)).catch(function () {});
+  }
+  function updateEntry(e) {
+    if (!db || !admin) return Promise.resolve();
+    return db.collection('or_entries').doc(String(e.id)).set(withFrom(e)).catch(function () {});
+  }
+  function deleteEntry(id) {
+    if (!db || !admin) return Promise.resolve();
+    return db.collection('or_entries').doc(String(id)).delete().catch(function () {});
+  }
+  function setRoom(r) {
+    if (!db || !admin) return Promise.resolve();
+    return db.collection('or_rooms').doc(String(r.id)).set({ id: String(r.id), name: String(r.name || '') }).catch(function () {});
+  }
+  function deleteRoom(id) {
+    if (!db || !admin) return Promise.resolve();
+    return db.collection('or_rooms').doc(String(id)).delete().catch(function () {});
+  }
+  function notify(text) {
+    try {
+      fetch(NTFY, { method: 'POST', body: text, headers: { 'Title': 'OR Booking', 'Tags': 'clipboard' } }).catch(function () {});
+    } catch (e) {}
+  }
+  window.ORCloud = {
+    init: init, signIn: signIn, signOut: signOut,
+    isAdmin: function () { return admin; },
+    email: function () { return email; },
+    addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,
+    setRoom: setRoom, deleteRoom: deleteRoom, notify: notify
+  };
+})();

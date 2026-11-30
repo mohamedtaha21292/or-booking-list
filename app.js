@@ -845,9 +845,12 @@
     return Date.now() > t + 3 * 3600000;
   }
   function orVisible(e) {
-    if (e.date !== todayStr()) return false;
-    var m = sched(e); if (m === null) return true;
-    var d = new Date(); return d.getHours() * 60 + d.getMinutes() < m + 180;
+    var d = new Date(); d.setDate(d.getDate() - 1);
+    var ys = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (e.date !== todayStr() && e.date !== ys) return false; // every case stays through the day after its date
+    if (stOf(e) !== 'done') return true; // booked stays visible
+    if (e.date === ys) return true; // done from yesterday stays until end of today
+    return !roomHidden(e); // done today fades 3h after its time
   }
   function dayData(date, vis) {
     var out = [];

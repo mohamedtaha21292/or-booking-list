@@ -60,6 +60,7 @@
   var state;
   var synced = { rooms: {}, entries: {} };
   var cloudReady = false;
+  var activeBatch = ''; /* current imported sheet marker, stored in or_meta/state so clearing rows never revives an older sheet */
   function defaultRooms() { var r = []; for (var i = 1; i <= 6; i++) r.push({ id: 'r' + i, name: 'OR ' + i }); return r; }
   function load() {
     try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
@@ -440,7 +441,7 @@
       state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
-    if (added || skipped) save();
+    if (added || skipped) { activeBatch = batch; save(); if (window.ORCloud && ORCloud.setActiveBatch) ORCloud.setActiveBatch(batch); }
     render();
     var msg = added ? ('اتضاف ' + added + ' حالة') : 'مفيش حالات جديدة';
     if (skipped) msg += ' · ' + skipped + ' موجودة بالفعل';
@@ -634,7 +635,7 @@
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         lines.forEach(function (line, i) {
           var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (i === 0) ? (tmv || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
-          if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.cs = ''; entry.sent = false; }
+          if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.sent = false; }
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });
         sessionStorage.setItem('or-lastdate', dt.value);
@@ -879,7 +880,8 @@
     if (t === null) return e.date < todayStr();
     return Date.now() > t + 3 * 3600000;
   }
-  function curBatch() { var b = ''; state.entries.forEach(function (e) { if (e.cs && e.cs > b) b = e.cs; }); return b; }
+  function legacyBatch() { var b = ''; state.entries.forEach(function (e) { if (e.cs && e.cs > b) b = e.cs; }); return b; }
+  function curBatch() { var l = legacyBatch(); return activeBatch >= l ? activeBatch : l; }
   function orVisible(e) {
     var b = curBatch();
     if (b) { // a sheet was imported: it alone defines the list, plus manual cases added after it
@@ -1192,6 +1194,11 @@
     var roomsIn = (d.rooms && d.rooms.length) ? d.rooms.slice() : defaultRooms();
     state = { rooms: roomsIn, entries: (d.entries || []).slice() };
     cloudReady = true;
+    activeBatch = (d.meta && d.meta.state && d.meta.state.active) || '';
+    if (!activeBatch && window.ORCloud && ORCloud.setActiveBatch) {
+      var legacy = legacyBatch();
+      if (legacy) { activeBatch = legacy; ORCloud.setActiveBatch(legacy); } // one-time move of the pointer into or_meta/state
+    }
     synced = snapOf(state);
     mirror();
     var fresh = first ? [] : (d.entries || []).filter(function (e) { return !prev.entries[e.id]; });

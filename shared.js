@@ -14,7 +14,7 @@
   var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
 
   var db = null, auth = null, admin = false, manager = false, email = '';
-  var rooms = null, entries = null, onData = null, onAuth = null, started = false;
+  var rooms = null, entries = null, meta = null, onData = null, onAuth = null, started = false;
 
   function keys(e) {
     return {
@@ -31,7 +31,7 @@
   }
   function fire() {
     if (!started || rooms === null || entries === null) return;
-    onData({ rooms: rooms, entries: entries });
+    onData({ rooms: rooms, entries: entries, meta: meta || {} });
   }
   function init(cbData, cbAuth) {
     onData = cbData; onAuth = cbAuth;
@@ -57,6 +57,11 @@
         started = true;
         fire();
       }, function () { entries = entries || []; started = true; fire(); });
+      db.collection('or_meta').onSnapshot(function (s) {
+        meta = {};
+        s.docs.forEach(function (d) { meta[d.id] = d.data(); });
+        fire();
+      }, function () { meta = meta || {}; fire(); });
     } catch (e) {
       rooms = []; entries = []; started = true; fire();
     }
@@ -93,6 +98,12 @@
     if (!db || !(admin || manager)) return Promise.resolve();
     return db.collection('or_rooms').doc(String(id)).delete().catch(function () {});
   }
+  /* Active-sheet pointer: any client may advance it (an import defines the current list);
+     the database rules only let it move forward, except for the owner/supervisor. */
+  function setActiveBatch(b) {
+    if (!db) return Promise.resolve();
+    return db.collection('or_meta').doc('state').set({ active: String(b) }).catch(function () {});
+  }
   function notify(text) {
     try {
       fetch(NTFY, { method: 'POST', body: text, headers: { 'Title': 'OR Booking', 'Tags': 'clipboard' } }).catch(function () {});
@@ -106,6 +117,6 @@
     ntfyUrl: NTFY,
     email: function () { return email; },
     addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,
-    setRoom: setRoom, deleteRoom: deleteRoom, notify: notify
+    setRoom: setRoom, deleteRoom: deleteRoom, setActiveBatch: setActiveBatch, notify: notify
   };
 })();

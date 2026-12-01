@@ -666,6 +666,15 @@
   function delIcon(e) { return h('button', { class: 'delx', 'aria-label': 'حذف', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 18)); }
   function whyEl(e) { var k = stOf(e); return (e.why && (k === 'cancelled' || k === 'postponed')) ? h('span', { class: 'why', style: 'color:' + ST[k].c }, 'السبب: ' + e.why) : null; }
   function listData(st) {
+    if (st === 'active') { // the sheet currently shown, whatever its date
+      var out = [], tot = 0, dset = {};
+      state.rooms.forEach(function (r) {
+        var l = state.entries.filter(function (e) { return e.room === r.id && orVisible(e); }).sort(sortE); l = grpDr(l);
+        if (l.length) { out.push({ room: r, list: l }); tot += l.length; l.forEach(function (e) { dset[e.date] = 1; }); }
+      });
+      var dlist = Object.keys(dset).sort(), one = dlist.length === 1 ? dlist[0] : null;
+      return { data: out, total: tot, date: one, title: one ? 'ليسته العمليات يوم ' + dayName(one) : 'ليسته العمليات', sub: one ? 'الموافق ' + dmy(one) : (dlist.length ? 'من ' + dmy(dlist[0]) + ' إلى ' + dmy(dlist[dlist.length - 1]) : '') };
+    }
     if (st === 'today' || st.indexOf('day:') === 0) { var tdy = st === 'today' ? todayStr() : st.slice(4), dd = dayData(tdy, st === 'today'), tt = dd.reduce(function (n, g) { return n + g.list.length; }, 0); return { data: dd, total: tt, compact: st !== 'today', title: 'ليسته العمليات يوم ' + dayName(tdy), sub: 'الموافق ' + dmy(tdy) }; }
     var l = state.entries.filter(function (e) { return stOf(e) === st && roomOf(e.room); }).sort(sortE), out = [], m = {};
     l = grpDr(l);
@@ -686,7 +695,7 @@
         holder.appendChild(h('button', { class: 'btn green', onclick: function () {
           var files = [], n = 0;
           canvases.forEach(function (cv, i) { cv.toBlob(function (b) {
-            files[i] = new File([b], 'OR-' + (st === 'today' ? 'list-' + todayStr() : st.replace('day:', 'list-')) + (canvases.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' });
+            files[i] = new File([b], 'OR-' + (st === 'today' ? 'list-' + todayStr() : (st === 'active' ? 'list-' + (L.date || todayStr()) : st.replace('day:', 'list-'))) + (canvases.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' });
             if (++n === canvases.length) {
               if (navigator.canShare && navigator.canShare({ files: files })) navigator.share({ files: files }).catch(function () {});
               else { files.forEach(function (f) { var a2 = h('a', { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a2); a2.click(); a2.remove(); }); toast('تم حفظ الصور، ابعتها من الواتس'); }
@@ -785,7 +794,7 @@
   function upcomingPage() { pendingPage(true); }
   function pendingPage(future) {
     app.appendChild(top(future ? 'حجز مسبق' : 'OR list', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
-    if (!future) app.appendChild(shareBtns('today'));
+    if (!future) app.appendChild(shareBtns('active'));
     var td = todayStr();
     var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? (e.date > td && stOf(e) === 'booked') : orVisible(e)); }).sort(sortE); list = grpDr(list);
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }
@@ -920,7 +929,7 @@
   }
   var MAXH = 2500;
   function drawSummary(date, cb, opt) {
-    var data = opt ? opt.data : dayData(date), W = 1000, M = 28, GAP = 24, CW = (W - 2 * M - GAP) / 2, HEADH = 96, TITH = 92, FOOTH = 100;
+    var data = opt ? opt.data : dayData(date), W = 1000, M = 28, GAP = 24, CW = (W - 2 * M - GAP) / 2, HEADH = 96, TITH = 92, FOOTH = 170;
     var logo = new Image();
     function go2() {
       var m = document.createElement('canvas').getContext('2d');
@@ -973,8 +982,9 @@
         ctx.fillStyle = '#bfe3df'; ctx.font = F(20); ctx.fillText('قسم العمليات · Operating Department', W - 40, 80);
         var gg = ctx.createLinearGradient(0, 0, W, 0); gg.addColorStop(0, '#c9a227'); gg.addColorStop(1, '#ecc94b');
         ctx.fillStyle = gg; ctx.fillRect(0, HEADH, W, TITH);
-        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(38); ctx.fillText(opt ? opt.title : 'ليسته العمليات يوم ' + dayName(date), W / 2, HEADH + 42);
-        ctx.font = F(24); ctx.fillText((opt ? opt.sub : 'الموافق ' + dmy(date)) + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, HEADH + 76);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#2f2500'; ctx.font = F(30);
+        var subl = (opt ? opt.sub : 'الموافق ' + dmy(date)).replace(/^الموافق /, '');
+        ctx.fillText((opt ? opt.title : 'ليسته العمليات يوم ' + dayName(date)) + ' · ' + subl + (pages.length > 1 ? '  ·  ' + (pi + 1) + ' / ' + pages.length : ''), W / 2, HEADH + 58);
         var top0 = HEADH + TITH + 20;
         if (!p.cards.length) { ctx.fillStyle = '#fff'; ctx.font = F(30); ctx.fillText('لا توجد عمليات مسجلة في هذا اليوم', W / 2, top0 + 60); }
         p.cards.forEach(function (cd) {
@@ -1027,13 +1037,21 @@
           if (tline) { ctx.textAlign = 'center'; ctx.fillStyle = '#d6ebe9'; ctx.font = F(22); ctx.fillText(tline, W / 2, totY + 44); }
         }
         ctx.textAlign = 'center'; ctx.direction = 'ltr';
-        ctx.font = '700 26px Roboto, Arial, sans-serif';
-        var cxL = W * 0.26, cxR = W * 0.74;
-        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2, H - 86); ctx.lineTo(W / 2, H - 22); ctx.stroke();
-        ctx.fillStyle = '#ecc94b'; ctx.fillText('Mr.Emad Eldin', cxL, H - 56);
-        ctx.fillStyle = '#fff'; ctx.fillText('Nursing supervisor.', cxL, H - 24);
-        ctx.fillStyle = '#ecc94b'; ctx.fillText('H.N.Endoscopy', cxR, H - 56);
-        ctx.fillStyle = '#fff'; ctx.fillText('MR.Mohamed Taha', cxR, H - 24);
+        var RF = function (s) { return '700 ' + s + 'px Roboto, Arial, sans-serif'; };
+        var cxL = W * 0.26, cxR = W * 0.74, fy = H - FOOTH;
+        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2, fy + 18); ctx.lineTo(W / 2, fy + 66); ctx.stroke();
+        ctx.font = RF(20); ctx.fillStyle = '#ecc94b';
+        ctx.fillText('Operations Manager', cxL, fy + 38);
+        ctx.fillText('OR supervisor', cxR, fy + 38);
+        ctx.font = RF(24); ctx.fillStyle = '#fff';
+        ctx.fillText('Prof. Amr Maher', cxL, fy + 66);
+        ctx.fillText('Mr. Emad Eldin', cxR, fy + 66);
+        ctx.font = RF(20); ctx.fillStyle = '#ecc94b';
+        ctx.fillText('Designed By', W / 2, fy + 102);
+        ctx.font = RF(22); ctx.fillStyle = '#fff';
+        ctx.fillText('Mr. Mohamed Taha', W / 2, fy + 128);
+        ctx.font = RF(20);
+        ctx.fillText('H.N. Endoscopy', W / 2, fy + 154);
         outs.push(c);
       });
       cb(outs, data, total);
@@ -1051,7 +1069,7 @@
       });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);
-    return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nH.N.Endoscopy\nMR.Mohamed Taha\n\nMr.Emad Eldin\nNursing supervisor.';
+    return t + '\nإجمالي العمليات: ' + total + (stLine(allL) ? '\n' + stLine(allL) : '') + '\n\nOperations Manager\nProf. Amr Maher\n\nOR supervisor\nMr. Emad Eldin\n\nDesigned By\nMr. Mohamed Taha\nH.N. Endoscopy.';
   }
 
   var sumDate = null;

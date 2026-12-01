@@ -10,7 +10,7 @@
   };
   var ADMIN_EMAIL = 'mohamedtaha21292@gmail.com';
   /* Supervisor (مشرف) emails: near-owner rights in the app. Filled only by owner decision. */
-  var MANAGER_EMAILS = [];
+  var MANAGER_EMAILS = ['emadeldin2050@gmail.com'];
   var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
 
   var db = null, auth = null, admin = false, manager = false, email = '';

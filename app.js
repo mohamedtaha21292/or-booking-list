@@ -66,6 +66,7 @@
     try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
     if (!state || !state.rooms || !state.rooms.length) state = { rooms: defaultRooms(), entries: (state && state.entries) || [] };
     if (!state.entries) state.entries = [];
+    if (!state.sugg) state.sugg = { op: [], dr: [] };
   }
   function mirror() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function snapOf(s) {
@@ -441,6 +442,9 @@
       state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
+    var sg = [];
+    cases.forEach(function (c) { if (!roomForName(c.room)) return; sg.push({ k: 'op', n: window.OrOcr.shortOp(c.op) }); if (c.dr) sg.push({ k: 'dr', n: String(c.dr).trim() }); });
+    if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
     if (added || skipped) { activeBatch = batch; save(); if (window.ORCloud && ORCloud.setActiveBatch) ORCloud.setActiveBatch(batch); }
     render();
     var msg = added ? ('اتضاف ' + added + ' حالة') : 'مفيش حالات جديدة';
@@ -610,6 +614,44 @@
     });
   }
 
+  /* ---- remembered names: operations and consultants typed once can be picked later ---- */
+  function nameKey(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function suggList(kind) {
+    var map = {}, arr = [];
+    function put(n, at) {
+      n = nameKey(n); if (!n) return;
+      var k = n.toLowerCase(), x = map[k];
+      if (!x) { x = map[k] = { n: n, at: 0 }; arr.push(x); }
+      if ((at || 0) > x.at) x.at = at || 0;
+    }
+    state.entries.forEach(function (e) { if (kind === 'dr') put(String(e.dr || '').split(' \u00b7 ')[0], e.at); else put(e.op, e.at); });
+    ((state.sugg && state.sugg[kind]) || []).forEach(function (x) { put(x.n, x.at); });
+    arr.sort(function (a, b) { return b.at - a.at; });
+    return arr.map(function (x) { return x.n; });
+  }
+  function sugRow(kind, apply, query) {
+    var box = h('div', { class: 'sugrow' });
+    box.refresh = function () {
+      var q = nameKey(query ? query() : '').toLowerCase();
+      var pick = suggList(kind).filter(function (n) { return q ? (n.toLowerCase().indexOf(q) >= 0 && n.toLowerCase() !== q) : true; });
+      box.innerHTML = '';
+      if (!pick.length) { box.style.display = 'none'; return; }
+      box.style.display = '';
+      box.appendChild(h('span', { class: 'suglbl' }, '\u0645\u062d\u0641\u0648\u0638\u0629'));
+      pick.slice(0, 8).forEach(function (n) {
+        box.appendChild(h('button', { type: 'button', class: 'sugchip', onclick: function (ev) { ev.preventDefault(); apply(n); } }, n));
+      });
+    };
+    box.refresh();
+    return box;
+  }
+  function lineAt(ta) {
+    var v = ta.value, pos = ta.selectionStart == null ? v.length : ta.selectionStart;
+    var s = v.lastIndexOf('\n', pos - 1) + 1, e = v.indexOf('\n', pos);
+    if (e < 0) e = v.length;
+    return { s: s, e: e, t: v.slice(s, e) };
+  }
+
   function entryForm(room, entry) {
     sheet(function (sh, close) {
       var op = h('textarea', { class: 'opbox', placeholder: 'اكتب كل عملية في سطر\nمثال:\nاستئصال المرارة\nفتق إربي', maxlength: 600 }); op.value = entry ? entry.op : '';
@@ -623,8 +665,20 @@
       function drawSt() { whyBox.style.display = (curSt === 'cancelled' || curSt === 'postponed') ? '' : 'none'; stRow.innerHTML = ''; (entry ? ST_KEYS : ['booked', 'postponed']).forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
-      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
-      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr));
+      var opsug = sugRow('op', function (n) {
+        var c = lineAt(op), before = op.value.slice(0, c.s);
+        op.value = before + n + op.value.slice(c.e);
+        var p = (before + n).length;
+        try { op.setSelectionRange(p, p); } catch (err) {}
+        op.focus(); opsug.refresh();
+      }, function () { return lineAt(op).t; });
+      op.addEventListener('input', function () { opsug.refresh(); });
+      op.addEventListener('click', function () { opsug.refresh(); });
+      op.addEventListener('keyup', function (ev) { var k = ev.key; if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End') opsug.refresh(); });
+      var drsug = sugRow('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); drsug.refresh(); }, function () { return dr.value; });
+      dr.addEventListener('input', function () { drsug.refresh(); });
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opsug));
+      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr, drsug));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
       sh.appendChild(whyBox);
@@ -638,6 +692,9 @@
           if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.sent = false; }
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });
+        var sg = lines.map(function (l) { return { k: 'op', n: l }; });
+        var dv = dr.value.trim(); if (dv) sg.push({ k: 'dr', n: dv });
+        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
         sessionStorage.setItem('or-lastdate', dt.value);
         save(); close(); render(); toast('تم الحفظ');
       } }, 'حفظ'));
@@ -1210,7 +1267,7 @@
     var local = { rooms: state.rooms.slice(), entries: state.entries.slice() };
     var first = !cloudReady;
     var roomsIn = (d.rooms && d.rooms.length) ? d.rooms.slice() : defaultRooms();
-    state = { rooms: roomsIn, entries: (d.entries || []).slice() };
+    state = { rooms: roomsIn, entries: (d.entries || []).slice(), sugg: d.sugg || { op: [], dr: [] } };
     cloudReady = true;
     activeBatch = (d.meta && d.meta.state && d.meta.state.active) || '';
     if (!activeBatch && window.ORCloud && ORCloud.setActiveBatch) {

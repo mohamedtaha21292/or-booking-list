@@ -14,7 +14,7 @@
   var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
 
   var db = null, auth = null, admin = false, manager = false, email = '';
-  var rooms = null, entries = null, meta = null, onData = null, onAuth = null, started = false;
+  var rooms = null, entries = null, meta = null, sugg = { op: [], dr: [] }, onData = null, onAuth = null, started = false;
 
   function keys(e) {
     return {
@@ -31,7 +31,7 @@
   }
   function fire() {
     if (!started || rooms === null || entries === null) return;
-    onData({ rooms: rooms, entries: entries, meta: meta || {} });
+    onData({ rooms: rooms, entries: entries, meta: meta || {}, sugg: sugg });
   }
   function init(cbData, cbAuth) {
     onData = cbData; onAuth = cbAuth;
@@ -62,6 +62,17 @@
         s.docs.forEach(function (d) { meta[d.id] = d.data(); });
         fire();
       }, function () { meta = meta || {}; fire(); });
+      /* Remembered names for the manual entry form: every operation and consultant typed once can be picked next time. */
+      db.collection('or_sugg').onSnapshot(function (s) {
+        var o = { op: [], dr: [] };
+        s.docs.forEach(function (d) {
+          var x = d.data() || {}, k = x.k === 'dr' ? 'dr' : 'op', n = String(x.n || '').trim();
+          if (n) o[k].push({ n: n, at: Number(x.at || 0) });
+        });
+        o.op.sort(function (a, b) { return b.at - a.at; });
+        o.dr.sort(function (a, b) { return b.at - a.at; });
+        sugg = o; fire();
+      }, function () { fire(); });
     } catch (e) {
       rooms = []; entries = []; started = true; fire();
     }
@@ -104,6 +115,21 @@
     if (!db) return Promise.resolve();
     return db.collection('or_meta').doc('state').set({ active: String(b) }).catch(function () {});
   }
+  function hash(s) { var x = 5381, i; for (i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) >>> 0; return x.toString(36); }
+  /* Save typed operation / consultant names so they can be picked from a list later. Items: [{k:'op'|'dr', n:'name'}] */
+  function saveSugg(items) {
+    if (!db || !items || !items.length) return;
+    var done = {}, now = Date.now();
+    items.forEach(function (it) {
+      var n = String((it && it.n) || '').replace(/\s+/g, ' ').trim();
+      if (!n) return;
+      var k = it.k === 'dr' ? 'dr' : 'op';
+      n = n.slice(0, 160);
+      var id = k + '_' + hash(n.toLowerCase());
+      if (done[id]) return; done[id] = 1;
+      db.collection('or_sugg').doc(id).set({ k: k, n: n, at: now }).catch(function () {});
+    });
+  }
   function notify(text) {
     try {
       fetch(NTFY, { method: 'POST', body: text, headers: { 'Title': 'OR Booking', 'Tags': 'clipboard' } }).catch(function () {});
@@ -117,6 +143,6 @@
     ntfyUrl: NTFY,
     email: function () { return email; },
     addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,
-    setRoom: setRoom, deleteRoom: deleteRoom, setActiveBatch: setActiveBatch, notify: notify
+    setRoom: setRoom, deleteRoom: deleteRoom, setActiveBatch: setActiveBatch, notify: notify, saveSugg: saveSugg
   };
 })();

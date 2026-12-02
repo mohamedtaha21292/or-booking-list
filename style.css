@@ -227,3 +227,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icrow { display: flex; gap: 8px; margin: 10px 0 2px; flex-wrap: wrap; }
 .icpick { min-width: 48px; min-height: 48px; border: 2px solid #d5e4e4; border-radius: 14px; background: #fff; color: #6b8a90; display: grid; place-items: center; }
 .icpick.on { border-color: #2a5a60; background: #e3f0f0; color: #2a5a60; }
+
+/* Remembered names (operations / consultants): chips under the field */
+.sugrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.sugrow .suglbl { color: #7b8c8e; font-size: 11px; font-weight: 700; }
+.sugchip { max-width: 100%; padding: 7px 11px; border: 1px solid #cfe3e2; border-radius: 999px; background: #eef7f6; color: #17555c; font-family: inherit; font-size: 13px; font-weight: 700; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sugchip:active { background: #dcefed; border-color: #a9d3d1; }

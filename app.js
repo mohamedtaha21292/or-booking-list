@@ -752,6 +752,7 @@
         setTimeout(function () { drsug.build(); }, 500);
       }
       var drBox = h('div', null, dr, toolsRow(null, function () { togglePick(drsug); }, saveDr));
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opTools, dpPanel));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), drBox, drsug));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));

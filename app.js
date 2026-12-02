@@ -632,8 +632,11 @@
   function sugRow(kind, apply, query) {
     var box = h('div', { class: 'sugrow' });
     box.refresh = function () {
-      var q = nameKey(query ? query() : '').toLowerCase();
-      var pick = suggList(kind).filter(function (n) { return q ? (n.toLowerCase().indexOf(q) >= 0 && n.toLowerCase() !== q) : true; });
+      var q = nameKey(query ? query() : '').toLowerCase(), all = suggList(kind);
+      var exact = false;
+      if (q) all.forEach(function (n) { if (n.toLowerCase() === q) exact = true; });
+      /* partial text filters the list; an empty field or a name already typed exactly shows the most recent names */
+      var pick = (q && !exact) ? all.filter(function (n) { return n.toLowerCase().indexOf(q) >= 0; }) : all.filter(function (n) { return n.toLowerCase() !== q; });
       box.innerHTML = '';
       if (!pick.length) { box.style.display = 'none'; return; }
       box.style.display = '';

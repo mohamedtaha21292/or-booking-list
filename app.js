@@ -123,7 +123,8 @@
   var ST_KEYS = ['booked', 'done', 'cancelled', 'postponed'];
   function stOf(e) { return ST[e.status] ? e.status : 'booked'; }
   /* Operation name as shown: Arabic ones are shown in English (same on-device dictionary), unknown words kept as typed. */
-  function opText(e) { var s = String((e && e.op) || ''); if (window.ArTrans && ArTrans.hasAr(s)) { var t = ArTrans.toEn(s); if (t) return t; } return s; }
+  function opDisp(e) { var s = opDisp(e); return window.OrOcr ? window.OrOcr.shortOp(s) : s; }
+  function opDisp(e) { var s = String((e && e.op) || ''); if (window.ArTrans && ArTrans.hasAr(s)) { var t = ArTrans.toEn(s); if (t) return t; } return s; }
   function stCounts(list) { var c = { booked: 0, done: 0, cancelled: 0, postponed: 0 }; list.forEach(function (e) { c[stOf(e)]++; }); return c; }
   function stLine(list) { var c = stCounts(list); return ST_KEYS.filter(function (k) { return c[k]; }).map(function (k) { return ST[k].l + ' ' + c[k]; }).join(' · '); }
   function matches(e, q) { q = q.trim().toLowerCase(); if (!q) return true; return (e.op + ' ' + opText(e) + ' ' + e.dr + ' ' + ST[stOf(e)].l).toLowerCase().indexOf(q) >= 0; }
@@ -398,7 +399,7 @@
       var op = txt(3).trim(); if (!op) return;
       var d = toDateStr(row[2]) || lastDate; if (!d) return;
       lastDate = d;
-      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: txt(4).trim(), sp: window.OrOcr.specName(txt(5).trim()), date: d });
+      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: txt(4).trim(), sp: '', date: d });
     });
     return cases;
   }
@@ -430,7 +431,7 @@
     return inp;
   }
   function importSheet(cases) {
-    var full = function (c) { return c.dr + (c.sp ? ' · ' + c.sp : ''); };
+    var full = function (c) { return String(c.dr || ''); };
     var drKey = function (s) { return String(s || '').split(' · ')[0].replace(/\s+/g, ' ').trim().toLowerCase(); };
     var drMatch = function (a, b) { a = drKey(a); b = drKey(b); return a === b || (a.length > 1 && b.length > 1 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)); }; // full name also matches an older cut name
     var pool = state.entries.slice();
@@ -439,13 +440,13 @@
       var r = roomForName(c.room);
       if (!r) { if (missing.indexOf(c.room) < 0) missing.push(c.room); return; }
       var sop = window.OrOcr.shortOp(c.op), idx = -1;
-      for (var i = 0; i < pool.length; i++) { var e = pool[i]; if (e.room === r.id && e.date === c.date && window.OrOcr.shortOp(opText(e)) === sop && drMatch(full(c), e.dr)) { idx = i; break; } }
+      for (var i = 0; i < pool.length; i++) { var e = pool[i]; if (e.room === r.id && e.date === c.date && opDisp(e) === sop && drMatch(full(c), e.dr)) { idx = i; break; } }
       if (idx >= 0) { var ex = pool.splice(idx, 1)[0]; ex.op = c.op.slice(0, 600); ex.dr = full(c).slice(0, 60); if (c.time) ex.time = c.time; ex.cs = batch; ex.sent = false; skipped++; return; } // existing row: refresh it into the new sheet
       state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
     var sg = [];
-    cases.forEach(function (c) { if (!roomForName(c.room)) return; sg.push({ k: 'op', n: window.OrOcr.shortOp(c.op) }); if (c.dr) sg.push({ k: 'dr', n: String(c.dr).trim() }); });
+    cases.forEach(function (c) { if (!roomForName(c.room)) return; if (c.dr) sg.push({ k: 'dr', n: String(c.dr).trim() }); });
     if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
     if (added || skipped) { activeBatch = batch; save(); if (window.ORCloud && ORCloud.setActiveBatch) ORCloud.setActiveBatch(batch); }
     render();
@@ -648,40 +649,6 @@
     panel.build();
     return panel;
   }
-  /* Operations: a searchable list of the common operations (English medical terms) plus the names he saved. */
-  function opPickPanel(onPick) {
-    var panel = h('div', { class: 'pklist' });
-    panel.style.display = 'none';
-    var search = h('input', { class: 'pksearch', type: 'search', placeholder: 'ابحث بالعربي أو الإنجليزي' });
-    var body = h('div', { class: 'pkbody' });
-    panel.appendChild(search); panel.appendChild(body);
-    function row(n, del) {
-      var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { panel.style.display = 'none'; onPick(n); } }, n));
-      if (del) r.appendChild(h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف الاسم', onclick: function (ev) { ev.stopPropagation(); delSugg('op', del, function () { panel.build(); }); } }, '\u2715'));
-      return r;
-    }
-    panel.reset = function () { search.value = ''; };
-    panel.build = function () {
-      var q = String(search.value || '').trim().toLowerCase();
-      body.innerHTML = '';
-      var saved = suggList('op').filter(function (it) { return !q || it.n.toLowerCase().indexOf(q) >= 0; });
-      if (saved.length) {
-        body.appendChild(h('div', { class: 'pksec' }, 'المحفوظة'));
-        saved.forEach(function (it) { body.appendChild(row(it.n, it)); });
-      }
-      var procs = (window.ArTrans && ArTrans.PROCS ? ArTrans.PROCS : []).filter(function (p) {
-        return !q || p.en.toLowerCase().indexOf(q) >= 0 || String(p.ar || '').toLowerCase().indexOf(q) >= 0;
-      });
-      if (procs.length) {
-        body.appendChild(h('div', { class: 'pksec' }, 'عمليات شائعة'));
-        procs.slice(0, 80).forEach(function (p) { body.appendChild(row(p.en, null)); });
-      }
-      if (!saved.length && !procs.length) body.appendChild(h('div', { class: 'pkempty' }, 'مفيش نتيجة — اكتب الاسم في الخانة وهيتحفظ لوحده'));
-    };
-    search.addEventListener('input', panel.build);
-    panel.build();
-    return panel;
-  }
   function togglePick(panel) {
     var open = panel.style.display !== 'none';
     if (open) { panel.style.display = 'none'; return; }
@@ -708,15 +675,6 @@
       function drawSt() { whyBox.style.display = (curSt === 'cancelled' || curSt === 'postponed') ? '' : 'none'; stRow.innerHTML = ''; (entry ? ST_KEYS : ['booked', 'postponed']).forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
-      var opsug = opPickPanel(function (n) {
-        var c = lineAt(op), before = op.value.slice(0, c.s), after = op.value.slice(c.e);
-        op.value = before + n + after;
-        var p = (before + n).length;
-        try { op.setSelectionRange(p, p); } catch (err) {}
-        op.focus();
-      });
-      var opBox = h('div', { class: 'pkbox', role: 'button', tabindex: 0, onclick: function () { togglePick(opsug); } },
-        h('span', { class: 'pk-ico' }, '\u2630'), h('span', { class: 'pk-txt' }, 'اختار عملية من القائمة'), h('span', { class: 'pk-ar' }, '\u25BE'));
       var drsug = pickList('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); });
       function saveDr() {
         var n = dr.value.trim();
@@ -728,7 +686,7 @@
       var drBox = h('div', { class: 'pkwrap' }, dr, h('div', { class: 'pkbtns' },
         h('button', { type: 'button', class: 'pkmini', 'aria-label': 'احفظ الاسم', onclick: function (ev) { ev.preventDefault(); saveDr(); } }, '\uFF0B'),
         h('button', { type: 'button', class: 'pkmini', 'aria-label': 'الأسماء المحفوظة', onclick: function (ev) { ev.preventDefault(); togglePick(drsug); } }, '\u25BE')));
-      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opBox, opsug));
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), drBox, drsug));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
@@ -739,14 +697,15 @@
         tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         if (window.ArTrans) lines = lines.map(function (l) { var e = ArTrans.hasAr(l) ? ArTrans.toEn(l) : ''; return e || l; });
+        if (window.OrOcr) lines = lines.map(function (l) { return window.OrOcr.shortOp(l); });
         lines.forEach(function (line, i) {
           var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (i === 0) ? (tmv || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
           if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.sent = false; }
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });
-        var sg = lines.map(function (l) { return { k: 'op', n: l }; });
+        var sg = [];
         var dv = dr.value.trim(); if (dv) sg.push({ k: 'dr', n: dv });
-        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
+        if (sg.length && window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
         sessionStorage.setItem('or-lastdate', dt.value);
         save(); close(); render(); toast('تم الحفظ');
       } }, 'حفظ'));
@@ -761,7 +720,7 @@
     if (s === 'cancelled' || s === 'postponed') {
       sheet(function (sh, close) {
         var inp = h('input', { value: e.why || '', placeholder: 'السبب (اختياري)', maxlength: 120 });
-        sh.appendChild(h('h2', null, (s === 'cancelled' ? 'سبب الإلغاء' : 'سبب التأجيل') + ' · ' + opText(e)));
+        sh.appendChild(h('h2', null, (s === 'cancelled' ? 'سبب الإلغاء' : 'سبب التأجيل') + ' · ' + opDisp(e)));
         sh.appendChild(inp);
         function fin(why) { e.status = s; e.why = why; e.sent = false; save(); close(); after(); toast(ST[s].l); }
         sh.appendChild(h('button', { class: 'btn', style: 'background:' + ST[s].c, onclick: function () { fin(inp.value.trim()); } }, 'حفظ'));
@@ -771,7 +730,7 @@
       });
     } else { e.status = s; e.why = ''; e.sent = false; if (s === 'done') e.doneAt = Date.now(); save(); after(); toast(ST[s].l); }
   }
-  function delEntry(e) { confirmBox('حذف «' + opText(e) + '»؟', 'نعم، احذف', function () { state.entries = state.entries.filter(function (x) { return x.id !== e.id; }); delete pSel[e.id]; save(); render(); toast('تم الحذف'); }); }
+  function delEntry(e) { confirmBox('حذف «' + opDisp(e) + '»؟', 'نعم، احذف', function () { state.entries = state.entries.filter(function (x) { return x.id !== e.id; }); delete pSel[e.id]; save(); render(); toast('تم الحذف'); }); }
   function delIcon(e) { return h('button', { class: 'delx', 'aria-label': 'حذف', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 18)); }
   function whyEl(e) { var k = stOf(e); return (e.why && (k === 'cancelled' || k === 'postponed')) ? h('span', { class: 'why', style: 'color:' + ST[k].c }, 'السبب: ' + e.why) : null; }
   function listData(st) {
@@ -831,7 +790,7 @@
       var room = roomOf(e.room);
       app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
-        h('span', { class: 'tx' }, h('b', null, opText(e)), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e)), canEdit() ? delIcon(e) : null));
+        h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e)), canEdit() ? delIcon(e) : null));
     });
   }
   function cancelledPage() { statusListPage('cancelled', 'الملغية', 'كل العمليات الملغية', 'لا توجد عمليات ملغية'); }
@@ -839,7 +798,7 @@
 
   function quickStatus(e) {
     sheet(function (sh, close) {
-      sh.appendChild(h('h2', null, opText(e)));
+      sh.appendChild(h('h2', null, opDisp(e)));
       ST_KEYS.forEach(function (k) {
         sh.appendChild(h('button', { class: 'btn', style: 'background:' + ST[k].c, onclick: function () { close(); setStatus(e, k, render); } }, ST[k].l));
       });
@@ -851,7 +810,7 @@
     if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
     return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
       e.time ? h('span', { class: 'tm' }, e.time) : null,
-      h('span', { class: 'tx' }, h('b', null, opText(e)), sub ? h('span', null, sub) : null, whyEl(e)),
+      h('span', { class: 'tx' }, h('b', null, opDisp(e)), sub ? h('span', null, sub) : null, whyEl(e)),
       (k !== 'booked') ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
       e.sent ? null : h('span', { class: 'new' }));
   }
@@ -874,7 +833,7 @@
       var k = stOf(e), room = roomOf(e.room);
       card.appendChild(h('div', { class: 'gr', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
-        h('span', { class: 'tx' }, h('b', null, opText(e)), showRoom ? h('span', null, room.name) : null, whyEl(e)),
+        h('span', { class: 'tx' }, h('b', null, opDisp(e)), showRoom ? h('span', null, room.name) : null, whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
         e.sent ? null : h('span', { class: 'new' })));
     });
@@ -919,7 +878,7 @@
       function setS(s2) { return function (ev) { ev.stopPropagation(); touched[e.id] = 1; setStatus(e, s2 === k ? 'booked' : s2, render); }; }
       app.appendChild(h('div', { class: 'entry' + (k !== 'booked' ? ' dn' : ''), style: k !== 'booked' ? 'border-inline-start:6px solid ' + ST[k].c : '', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
-        h('span', { class: 'tx' }, h('b', null, opText(e)), h('span', null, sub), whyEl(e)),
+        h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
         canEdit() ? h('div', { class: 'sts four' }, ['done', 'cancelled', 'postponed'].map(function (s2) {
           var on = s2 === k;
@@ -969,7 +928,7 @@
         var on = !!pSel[e.id], room = roomOf(e.room);
         holder.appendChild(h('div', { class: 'entry sel' + (on ? ' on' : ''), role: 'button', tabindex: 0, onclick: function () { if (pSel[e.id]) delete pSel[e.id]; else pSel[e.id] = 1; draw(); } },
           h('span', { class: 'ck' }, on ? svg('check', 20, '#fff') : null),
-          h('span', { class: 'tx' }, h('b', null, opText(e)), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')), whyEl(e)), delIcon(e)));
+          h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, [room.name, e.time, e.dr].filter(Boolean).join(' · ')), whyEl(e)), delIcon(e)));
       });
       drawBar();
     }
@@ -1057,7 +1016,7 @@
             var sk = stOf(e), chip = g.byDate ? roomOf(e.room).name : (sk !== 'booked' ? ST[sk].l : ''), hasTm = !!e.time;
             var maxW = CW - 28 - (chip ? 104 : 0) - (hasTm ? 92 : 0);
             m.font = F(27);
-            var l1 = wrap(m, window.OrOcr.shortOp(opText(e)), maxW, 3);
+            var l1 = wrap(m, opDisp(e), maxW, 3);
             m.font = F(22);
             var wy = (e.why && sk !== 'booked' && sk !== 'done') ? wrap(m, 'السبب: ' + e.why, CW - 28, 2) : [];
             var rh = Math.max(50, 16 + l1.length * 34 + wy.length * 28);
@@ -1174,7 +1133,7 @@
       byDoctor(g.list).forEach(function (d) {
         if (opt && opt.compact) { var et = earliest(d.list); t += (et ? et + ' - ' : '') + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' - ' + nCases(d.list.length) + '\n'; return; }
         t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
-        d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + window.OrOcr.shortOp(opText(e)) + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
+        d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + opDisp(e) + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
       });
     });
     var allL = data.reduce(function (a, g) { return a.concat(g.list); }, []);

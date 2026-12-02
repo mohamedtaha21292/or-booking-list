@@ -191,7 +191,49 @@
     'استئصال الزائدة الدودية': 'Appendectomy',
     'الزائدة الدودية': 'Appendix',
     'الغدة الدرقية': 'Thyroid',
-    'الحجاب الحاجز': 'Diaphragm'
+    'الحجاب الحاجز': 'Diaphragm',
+    'قص المعدة': 'Gastric resection',
+    'إزالة اللوزتين': 'Tonsillectomy',
+    'إزالة اللوز': 'Tonsillectomy',
+    'استئصال الديسك': 'Discectomy',
+    'الديسك': 'Disc',
+    'انزلاق غضروفي': 'Disc herniation',
+    'رأب الأنف': 'Rhinoplasty',
+    'تجميل الأنف': 'Rhinoplasty',
+    'شد الوجه': 'Facelift',
+    'شد البطن': 'Abdominoplasty',
+    'تجميل الجفون': 'Blepharoplasty',
+    'تجميل الأذن': 'Otoplasty',
+    'تكبير الثدي': 'Breast augmentation',
+    'تصغير الثدي': 'Breast reduction',
+    'رفع الثدي': 'Breast lift',
+    'فغر القولون': 'Colostomy',
+    'فغر المعدة': 'Gastrostomy',
+    'فغر الرغامى': 'Tracheostomy',
+    'دوالي الساقين': 'Varicose vein surgery',
+    'دوالي الخصية': 'Varicocele repair',
+    'شرخ شرجي': 'Anal fissure surgery',
+    'أنابيب الأذن': 'Grommet insertion',
+    'انابيب الاذن': 'Grommet insertion',
+    'شق البطن الاستكشافي': 'Exploratory laparotomy',
+    'تنظير البطن التشخيصي': 'Diagnostic laparoscopy',
+    'خزعة العقدة الليمفاوية': 'Lymph node biopsy',
+    'استئصال الكيس الدهني': 'Sebaceous cyst excision',
+    'تركيب مثبت خارجي': 'External fixation',
+    'تفتيت حصوات الكلى': 'Lithotripsy',
+    'عملية المنظار': 'Endoscopic surgery',
+    'قناة فالوب': 'Fallopian tube',
+    'تنظير الجيوب الأنفية': 'Sinus endoscopy',
+    'قطع الحبل المنوي': 'Vasectomy',
+    'ربط الحبل المنوي': 'Vasectomy',
+    'الختان': 'Circumcision',
+    'استئصال القلفة': 'Circumcision',
+    'كحت الرحم': 'Dilation and curettage',
+    'توسيع عنق الرحم': 'Cervical dilatation',
+    'تركيب أنبوب الصدر': 'Chest tube insertion',
+    'استئصال الغدة اللعابية': 'Salivary gland excision',
+    'تنظير الركبة': 'Arthroscopy',
+    'استئصال المرارة بالمنظار الجراحي': 'Laparoscopic cholecystectomy'
   };
   var RAW_W = {
     'زراعة': 'Transplant',
@@ -351,6 +393,65 @@
     'تكميم': 'Sleeve',
     'توصيل': 'Anastomosis',
     'تنظير': 'Endoscopy',
+    'رأب': 'Repair',
+    'قص': 'Resection',
+    'إصلاح': 'Repair',
+    'اصلاح': 'Repair',
+    'قطع': 'Resection',
+    'فغر': 'Stoma',
+    'ديسك': 'Disc',
+    'عقدة': 'Node',
+    'عقد': 'Nodes',
+    'ليمفاوية': 'Lymphatic',
+    'لمفاوية': 'Lymphatic',
+    'شبكية': 'Retina',
+    'شبكيه': 'Retina',
+    'عدسة': 'Lens',
+    'عدسه': 'Lens',
+    'جفن': 'Eyelid',
+    'جفون': 'Eyelids',
+    'جيوب': 'Sinus',
+    'أنفية': 'Nasal',
+    'انفيه': 'Nasal',
+    'صفن': 'Scrotum',
+    'مهبل': 'Vagina',
+    'قناة': 'Duct',
+    'شرخ': 'Fissure',
+    'شرجي': 'Anal',
+    'نزيف': 'Bleeding',
+    'دوالي': 'Varicose veins',
+    'عظم': 'Bone',
+    'فقرات': 'Spine',
+    'شحمي': 'Lipoma',
+    'دهني': 'Sebaceous',
+    'أنبوب': 'Tube',
+    'انبوب': 'Tube',
+    'أنابيب': 'Tubes',
+    'انابيب': 'Tubes',
+    'تهوية': 'Ventilation',
+    'تهويه': 'Ventilation',
+    'تليف': 'Fibrosis',
+    'انزلاق': 'Slipped',
+    'حقن': 'Injection',
+    'تسليك': 'Dilatation',
+    'غسيل': 'Dialysis',
+    'كلوي': 'Renal',
+    'كبدي': 'Hepatic',
+    'قلبي': 'Cardiac',
+    'صدري': 'Thoracic',
+    'بطني': 'Abdominal',
+    'حصاة': 'Stone',
+    'حصى': 'Stones',
+    'قيصرية': 'Cesarean',
+    'قيصريه': 'Cesarean',
+    'منظاري': 'Endoscopic',
+    'استكشافي': 'Exploratory',
+    'خارجي': 'External',
+    'مثبت': 'Fixator',
+    'كحت': 'Curettage',
+    'عملية': '',
+    'عمليه': '',
+    'عمليات': '',
     'الساعة': 'at',
     'الساعه': 'at',
     'صباحا': 'AM',
@@ -375,7 +476,7 @@
   var PRE = ['وال', 'بال', 'كال', 'فال', 'ال', 'و', 'ب', 'ل'];
   function word(t) {
     var n = norm(t), i, p, r;
-    if (W[n]) return W[n];
+    if (n in W) return W[n];
     for (i = 0; i < PRE.length; i++) {
       p = PRE[i];
       if (n.length > p.length + 2 && n.indexOf(p) === 0) { r = W[n.slice(p.length)]; if (r) return r; }
@@ -395,6 +496,7 @@
       }
       if (hit) { out.push({ t: hit, u: false }); i += len; continue; }
       w = word(toks[i]);
+      if (w === '') { i++; continue; }
       if (w) out.push({ t: w, u: false });
       else if (!hasAr(toks[i]) || /^[0-9:./\-]+$/.test(toks[i])) out.push({ t: toks[i], u: false });
       else out.push({ t: toks[i], u: true });
@@ -403,7 +505,7 @@
     return out;
   }
   /* "زراعة قلب" -> "Heart transplant": an organ followed by the procedure reads better in English. */
-  var PROC_AFTER = { 'Transplant': 'transplant', 'Excision': 'excision', 'Removal': 'removal', 'Biopsy': 'biopsy', 'Fixation': 'fixation', 'Drainage': 'drainage', 'Insertion': 'insertion', 'Replacement': 'replacement', 'Ligation': 'ligation', 'Amputation': 'amputation', 'Aspiration': 'aspiration', 'Grafting': 'graft', 'Extraction': 'extraction', 'Repair': 'repair' };
+  var PROC_AFTER = { 'Transplant': 'transplant', 'Resection': 'resection', 'Excision': 'excision', 'Removal': 'removal', 'Biopsy': 'biopsy', 'Fixation': 'fixation', 'Drainage': 'drainage', 'Insertion': 'insertion', 'Replacement': 'replacement', 'Ligation': 'ligation', 'Amputation': 'amputation', 'Aspiration': 'aspiration', 'Grafting': 'graft', 'Extraction': 'extraction', 'Repair': 'repair' };
   function mergeParts(ps) {
     var out = [], i, a, b;
     for (i = 0; i < ps.length; i++) {
@@ -418,16 +520,6 @@
     if (s) s = s.charAt(0).toUpperCase() + s.slice(1);
     return s;
   }
-  /* Built-in catalogue of common operations, English first, Arabic label for searching. */
-  var PROCS = [], seen = {};
-  var PROC_RE = /ectomy|otomy|oscopy|plasty|repair|removal|excision|transplant|implant|insertion|replacement|drainage|fixation|biopsy|lithotripsy|dialysis|bypass|ligation|suturing|debridement|dilatation|dilation|amputation|catheterization|graft|aspiration|extraction|sleeve|balloon|stripping|resection|mesh|cast|section|delivery|stent|pacemaker|IUD|drain/i;
-  var SKIP = { 'general surgery': 1, 'vascular surgery': 1, 'plastic surgery': 1, 'pediatric surgery': 1, 'oncology surgery': 1, 'neurosurgery': 1, 'orthopedic surgery': 1, 'bariatric surgery': 1, 'urology': 1, 'ent': 1, 'maxillofacial': 1 };
-  Object.keys(RAW_P).forEach(function (ar) {
-    var en = RAW_P[ar], k = en.toLowerCase();
-    if (seen[k] || SKIP[k] || !PROC_RE.test(en)) return;
-    seen[k] = 1; PROCS.push({ en: en, ar: ar });
-  });
-  PROCS.sort(function (a, b) { return a.en < b.en ? -1 : a.en > b.en ? 1 : 0; });
   function hasUnknown(text) { return parts(text).some(function (p) { return p.u; }); }
-  window.ArTrans = { toEn: toEn, parts: parts, hasAr: hasAr, hasUnknown: hasUnknown, PROCS: PROCS };
+  window.ArTrans = { toEn: toEn, parts: parts, hasAr: hasAr, hasUnknown: hasUnknown };
 })();

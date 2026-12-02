@@ -67,7 +67,7 @@
         var o = { op: [], dr: [] };
         s.docs.forEach(function (d) {
           var x = d.data() || {}, k = x.k === 'dr' ? 'dr' : 'op', n = String(x.n || '').trim();
-          if (n) o[k].push({ n: n, at: Number(x.at || 0) });
+          if (n) o[k].push({ n: n, at: Number(x.at || 0), id: d.id });
         });
         o.op.sort(function (a, b) { return b.at - a.at; });
         o.dr.sort(function (a, b) { return b.at - a.at; });
@@ -130,6 +130,10 @@
       db.collection('or_sugg').doc(id).set({ k: k, n: n, at: now }).catch(function () {});
     });
   }
+  function delSugg(id) {
+    if (!db || !id) return Promise.resolve();
+    return db.collection('or_sugg').doc(String(id)).delete().catch(function () {});
+  }
   function notify(text) {
     try {
       fetch(NTFY, { method: 'POST', body: text, headers: { 'Title': 'OR Booking', 'Tags': 'clipboard' } }).catch(function () {});
@@ -143,6 +147,6 @@
     ntfyUrl: NTFY,
     email: function () { return email; },
     addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,
-    setRoom: setRoom, deleteRoom: deleteRoom, setActiveBatch: setActiveBatch, notify: notify, saveSugg: saveSugg
+    setRoom: setRoom, deleteRoom: deleteRoom, setActiveBatch: setActiveBatch, notify: notify, saveSugg: saveSugg, delSugg: delSugg
   };
 })();

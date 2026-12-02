@@ -238,3 +238,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .trprev { margin: 7px 0 0; font-size: 12.5px; font-weight: 700; color: #17555c; text-align: right; line-height: 1.5; }
 .trprev .trlbl { color: #7b8c8e; font-weight: 400; }
 .trprev .unk { color: #b45309; }
+
+/* Saved-name picker: a box with an arrow, and the list that opens under it */
+.pkbox { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 12px; border: 1.5px solid #c4dddc; border-radius: 14px; background: #f7fbfb; cursor: pointer; }
+.pkbox .pk-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5c7d80; font-weight: 700; font-size: 15px; }
+.pkbox .pk-ar { flex: none; color: #0f5a63; font-size: 15px; }
+.pkbox:active { background: #eef7f6; }
+.pkwrap { position: relative; }
+.pkwrap input { padding-inline-end: 46px; }
+.pkchev { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; border-radius: 12px; background: #eef7f6; color: #0f5a63; font-size: 15px; line-height: 1; }
+.pklist { margin-top: 7px; border: 1.5px solid #cfe3e2; border-radius: 14px; background: #fff; max-height: 44vh; overflow: auto; }
+.pkrow { display: flex; align-items: center; border-bottom: 1px solid #eef4f4; }
+.pkrow:last-child { border-bottom: 0; }
+.pkname { flex: 1; min-width: 0; text-align: right; padding: 13px 12px; background: none; border: 0; font-family: inherit; font-size: 16px; font-weight: 700; color: #123c42; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pkname:active { background: #eef7f6; }
+.pkdel { flex: none; width: 46px; height: 46px; background: none; border: 0; color: #c0392b; font-size: 15px; }
+.pkempty { padding: 13px 12px; color: #6b7c7e; font-size: 13px; }

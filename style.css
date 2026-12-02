@@ -265,6 +265,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .opuse:active { background: #e3f3f1; }
 .labrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .minilink { border: 0; background: none; color: #0d6e63; font-family: inherit; font-size: 12px; font-weight: 700; padding: 2px 0; text-decoration: underline; }
+.drrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1.5px solid #e6f0ef; border-radius: 14px; padding: 15px 16px; margin-bottom: 8px; }
+.drrow b { font-size: 15px; color: #123c42; }
+.drrow small { font-size: 12px; font-weight: 700; color: #7b8c8e; }
 .ownops { margin-top: 10px; border-top: 1px solid #eef4f4; padding-top: 6px; }
 .namesbox { margin-top: 8px; border: 1.5px solid #e6f0ef; border-radius: 14px; padding: 4px 10px 10px; background: #fbfefe; max-height: 44vh; overflow: auto; }
 .sugbtn .sx { margin-inline-start: 7px; color: #b23a3a; font-weight: 700; }

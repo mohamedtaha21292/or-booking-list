@@ -347,8 +347,7 @@
     if (!drs.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش استشاريين مسجلين لسه — دوس «استشاري جديد»'));
     drs.forEach(function (it) {
       var n = dpOf(it.n).length;
-      app.appendChild(h('div', { class: 'card', role: 'button', tabindex: 0, onclick: function () { drSheet(it.n); } },
-        h('span', { class: 'ci' }, svg('activity', 26)),
+      app.appendChild(h('div', { class: 'drrow', role: 'button', tabindex: 0, onclick: function () { drSheet(it.n); } },
         h('b', null, it.n),
         h('small', null, n ? n + ' عملية' : 'مفيش عمليات لسه')));
     });

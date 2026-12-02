@@ -1045,7 +1045,7 @@
       }
       /* Saved names show up only while typing: a short row of taps under the field.
          Nothing opens on a tap or a focus, so the form stays one screen and two fields. */
-      var drPanel = h('div', { class: 'sugc' }); drPanel.style.display = 'none';
+      var drPanel = h('div', { class: 'pklist' }); drPanel.style.display = 'none';
       var opPanel = h('div', { class: 'sugc' }); opPanel.style.display = 'none';
       function chips(box, items, onPick) {
         box.innerHTML = '';
@@ -1054,28 +1054,37 @@
         });
         box.style.display = box.childNodes.length ? '' : 'none';
       }
+      function fillDr(n) { dr.value = String(n).slice(0, 60); drPanel.style.display = 'none'; drawOwn(); drawOps(); op.focus(); }
+      /* كل الاستشاريين في قايمة واضحة تحت الخانة: تفتح بالسهم أو بالدوس على الخانة، والكتابة بتفلتر */
       function buildDr() {
         var raw = String(dr.value || '').trim();
-        if (!raw) { drPanel.style.display = 'none'; return; }
         var q = raw.toLowerCase(), k = drK(raw), seen = {}, list = [];
         suggList('dr').forEach(function (it) {
           var n = String(it.n || '');
-          if (n.trim().toLowerCase() === q) return;
-          if (!(n.toLowerCase().indexOf(q) >= 0 || drK(n).indexOf(k) >= 0 || (hasAr(raw) && nameMatch(raw, n)))) return;
-          var key = drK(n); if (seen[key]) return; seen[key] = 1;
-          list.push(n);
+          if (raw && (n.toLowerCase().indexOf(q) >= 0 || drK(n).indexOf(k) >= 0 || (hasAr(raw) && nameMatch(raw, n)))) {
+            var key = drK(n); if (seen[key]) return; seen[key] = 1;
+            list.push(n);
+          } else if (!raw) {
+            var key2 = drK(n); if (seen[key2]) return; seen[key2] = 1;
+            list.push(n);
+          }
         });
-        chips(drPanel, list, function (n) { dr.value = String(n).slice(0, 60); drPanel.style.display = 'none'; drawOwn(); drawOps(); op.focus(); });
+        drPanel.innerHTML = '';
+        if (!list.length) {
+          drPanel.appendChild(h('div', { class: 'pkempty' }, raw ? 'مفيش اسم مطابق — تقدر تحفظه' : 'مفيش أسماء محفوظة لسه'));
+        } else {
+          list.forEach(function (n) { drPanel.appendChild(h('button', { type: 'button', class: 'pkname prow', onclick: function () { fillDr(n); } }, n)); });
+        }
         var clean = raw.replace(/\s+/g, ' ');
-        var saved = suggList('dr').some(function (it) { return drK(it.n) === drK(clean); });
-        if (!saved && clean.length >= 3) {
-          drPanel.appendChild(h('button', { type: 'button', class: 'sugbtn add', onclick: function () {
+        var saved = clean && suggList('dr').some(function (it) { return drK(it.n) === drK(clean); });
+        if (clean.length >= 3 && !saved) {
+          drPanel.appendChild(h('button', { type: 'button', class: 'pkname prow add', onclick: function () {
             if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dr', n: clean }]);
             toast('اتحفظ في الاستشاريين');
             drPanel.style.display = 'none';
           } }, '\uFF0B احفظ «' + clean + '» كاستشاري'));
         }
-        drPanel.style.display = drPanel.childNodes.length ? '' : 'none';
+        drPanel.style.display = '';
       }
       function drawOps() {
         var cur = lineAt(op).t.trim();
@@ -1097,6 +1106,8 @@
         if (hit) { dr.value = nameInOrder(raw, hit).slice(0, 60); drPanel.style.display = 'none'; drawOwn(); drawOps(); }
       });
       dr.addEventListener('input', function () { buildDr(); drawOwn(); });
+      dr.addEventListener('focus', buildDr);
+      dr.addEventListener('click', buildDr);
       op.addEventListener('input', drawOps);
       function outsideTap(ev) {
         if (!document.body.contains(sh)) { document.removeEventListener('click', outsideTap, true); return; }
@@ -1104,7 +1115,8 @@
         drPanel.style.display = 'none'; opPanel.style.display = 'none';
       }
       document.addEventListener('click', outsideTap, true);
-      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr, drPanel));
+      var drArrow = h('button', { type: 'button', class: 'pkarrow', 'aria-label': 'اختر من الاستشاريين', onclick: function () { buildDr(); } }, '\u25BE');
+      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), h('div', { class: 'pickwrap' }, dr, drArrow), drPanel));
       /* اختار الاستشاري: كل عملياته تحت إيده */
       var opOwnBox = h('div', { class: 'ownops' });
       opOwnBox.style.display = 'none';
@@ -1114,8 +1126,8 @@
         if (!list.length) { opOwnBox.style.display = 'none'; return; }
         opOwnBox.style.display = '';
         opOwnBox.appendChild(h('div', { class: 'nmh' }, 'عمليات ' + saved + ' · دوس على العملية'));
-        var w = h('div', { class: 'sugc' });
-        list.forEach(function (it) { w.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { putLine(it.n); op.focus(); } }, it.n)); });
+        var w = h('div', { class: 'pklist pick' });
+        list.forEach(function (it) { w.appendChild(h('button', { type: 'button', class: 'pkname prow', onclick: function () { putLine(it.n); op.focus(); } }, it.n)); });
         opOwnBox.appendChild(w);
       }
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opPrev, opPanel, opOwnBox));

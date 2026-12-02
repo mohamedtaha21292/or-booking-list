@@ -253,6 +253,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pkname { flex: 1; min-width: 0; text-align: right; padding: 13px 12px; background: none; border: 0; font-family: inherit; font-size: 16px; font-weight: 700; color: #123c42; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pkname:active { background: #eef7f6; }
 .pkdel { flex: none; width: 46px; height: 46px; background: none; border: 0; color: #c0392b; font-size: 15px; }
+.pickwrap { position: relative; }
+.pickwrap input { padding-inline-end: 52px; }
+.pkarrow { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 10px; background: #eaf5f4; color: #0d6e63; font-size: 15px; font-weight: 700; line-height: 1; }
+.pkname.prow { display: block; width: 100%; text-align: start; border-bottom: 1px solid #eef4f4; }
+.pkname.prow:last-child { border-bottom: 0; }
+.pkname.prow.add { color: #0d6e63; background: #f3faf9; }
+.pklist.pick { max-height: 38vh; }
 .pkempty { padding: 13px 12px; color: #6b7c7e; font-size: 13px; }
 .sugp { max-height: 33vh; }
 /* suggestions under a field: short pills, only while typing */

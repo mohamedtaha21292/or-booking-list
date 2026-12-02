@@ -261,14 +261,16 @@
     var ntoday = state.entries.filter(function (e) { return roomOf(e.room) && orVisible(e); }).length;
     var ncan = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).length;
     var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date <= td0; }).length;
-    var nfut = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date > td0; }).length;
+    var tm1 = new Date(); tm1.setDate(tm1.getDate() + 1);
+    var td1 = tm1.getFullYear() + '-' + pad(tm1.getMonth() + 1) + '-' + pad(tm1.getDate());
+    var ntom = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date === td1; }).length;
     function mt(cls, style, icon, label, count, onclick) {
       return h('button', { class: 'mtile ' + cls, style: style, onclick: onclick },
         h('span', { class: 'ml' }, svg(icon, 22)), h('span', { class: 'mn' }, String(count)), h('span', { class: 'mt' }, label));
     }
     app.appendChild(h('div', { class: 'mrow' },
-      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'OR list', ntoday, function () { go('#/pending'); }),
-      mt(nfut ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'حجز مسبق', nfut, function () { go('#/upcoming'); }),
+      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'ليسته اليوم', ntoday, function () { go('#/pending'); }),
+      mt(ntom ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'ليسته غدا', ntom, function () { go('#/upcoming'); }),
       mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
       mt('', 'background:' + ST.cancelled.bg + ';color:' + ST.cancelled.c, 'x', 'الملغية', ncan, function () { go('#/cancelled'); })));
     var res = h('div'), rest = h('div');
@@ -861,7 +863,7 @@
   var PL = { done: 'تمت', cancelled: 'اتلغت', postponed: 'اتأجلت' };
   function upcomingPage() { pendingPage(true); }
   function pendingPage(future) {
-    app.appendChild(top(future ? 'حجز مسبق' : 'OR list', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
+    app.appendChild(top(future ? 'ليسته غدا' : 'ليسته اليوم', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
     if (!future) app.appendChild(shareBtns('active'));
     var td = todayStr();
     var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? (e.date > td && stOf(e) === 'booked') : orVisible(e)); }).sort(sortE); list = grpDr(list);

@@ -705,10 +705,14 @@
     var used = [];
     /* a column holding patient names / ages is never a consultant, procedure or room column */
     prof.forEach(function (p) { if (p.pat >= Math.max(1, p.count * 0.3)) used.push(p.i); });
+    /* a labelled column we decided to skip (patient, name, age, sex, number, unit...) is never reused */
+    Object.keys(map).forEach(function (ci) { if (map[ci] === 'skip') used.push(+ci); });
     if (colOf.date == null) { var dc = pick(function (p) { return p.serial * 3 + p.dates; }); if (dc >= 0) { colOf.date = dc; used.push(dc); } }
     if (colOf.time == null) { var tc = pick(function (p) { return p.frac; }, used); if (tc >= 0) { colOf.time = tc; used.push(tc); } }
     if (colOf.op == null) { var oc = pick(function (p) { return p.letters ? p.letters * (p.lenSum / p.letters) : 0; }, used); if (oc >= 0) { colOf.op = oc; used.push(oc); } }
-    if (colOf.dr == null) { var rc = pick(function (p) { return p.names >= Math.max(1, p.count * 0.5) ? p.names : 0; }, used); if (rc >= 0) { colOf.dr = rc; used.push(rc); } }
+    /* the consultant comes only from a column the sheet labels Team 1 / consultant / doctor.
+       Guessing one from the content could take a patient name, so a sheet without that column
+       imports its cases with no consultant and the preview asks for it. */
     if (colOf.room == null) { var rm = pick(function (p) { return p.rooms; }, []); if (rm >= 0) colOf.room = rm; }
     if (colOf.op == null) return [];
     /* 3) read the rows */
@@ -1173,6 +1177,7 @@
         if (!dt.value) { toast('حدد التاريخ'); return; }
         tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; }
         if (hasAr(dr.value)) { var hit = drMatchSaved(dr.value.trim()); if (hit) dr.value = nameInOrder(dr.value.trim(), hit).slice(0, 60); }
+        if (patientCell(dr.value)) { dr.value = ''; toast('ده شكله اسم مريض — مش هيتسجل'); }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         if (window.ArTrans) lines = lines.map(function (l) { var e = ArTrans.hasAr(l) ? ArTrans.toEn(l) : ''; return e || l; });
         if (window.OrOcr) lines = lines.map(function (l) { return window.OrOcr.shortOp(l); });

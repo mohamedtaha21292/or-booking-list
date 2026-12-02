@@ -1,6 +1,10 @@
 /* Turns OCR words (with boxes) into OR cases. Pure function, no storage. */
 (function (root) {
   var PRE = /^(el|al|abo|abu|abd|abdel|abdul|abdal|ال.*)$/i;
+  /* a patient cell: a name with age and sex, "(M, 40)" or "(W, 63)" */
+  var PAT = /\(\s*[MW]\s*,\s*\d{1,3}\s*\)/i;
+  /* a consultant is only taken when the sheet labels him: DR / PROF / د. */
+  var LABEL = /^\s*(?:د\.?|dr\.?|doctor|prof\.?)/i;
   function twoNames(s) {
     var w = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
     var units = [], cur = [];
@@ -73,6 +77,9 @@
       /* a procedure ends with a bracket like (MAJ); if it does not, the gap was inside the text, so join the next group */
       while (groups.length > 1 && !/\)\W*$/.test(j(groups[0]))) { groups[0] = groups[0].concat(groups[1]); groups.splice(1, 1); }
       var op = j(groups[0] || []), dr = groups.length > 1 ? j(groups[1]) : '';
+      /* never read a patient row, and never invent a person from an unlabelled column */
+      if (PAT.test(op) || PAT.test(dr)) return;
+      if (dr && !LABEL.test(dr)) dr = '';
       var unit = groups.length > 2 ? j(groups[groups.length - 1]) : '';
       var sp = /^\W*AR[A-Z]{3,}\W*$/i.test(unit) ? specName(unit) : '';
       dr = dr.replace(/^[lI1]+(?=el\b)/, '');

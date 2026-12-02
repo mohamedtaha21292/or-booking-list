@@ -1105,15 +1105,7 @@
         drPanel.style.display = 'none'; opPanel.style.display = 'none';
       }
       document.addEventListener('click', outsideTap, true);
-      var namesBox = h('div', { class: 'namesbox' }); namesBox.style.display = 'none';
-      function drawNames() { namesList(namesBox, drawNames); }
-      var namesToggle = h('button', { type: 'button', class: 'minilink', onclick: function () {
-        var open = namesBox.style.display === 'none';
-        if (open) drawNames();
-        namesBox.style.display = open ? '' : 'none';
-        namesToggle.textContent = open ? 'إخفاء الأسماء المحفوظة' : 'الأسماء المحفوظة';
-      } }, 'الأسماء المحفوظة');
-      sh.appendChild(h('div', null, h('div', { class: 'labrow' }, h('label', null, 'الاستشاري'), namesToggle), dr, drPanel, namesBox));
+      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr, drPanel));
       /* اختار الاستشاري: كل عملياته تحت إيده */
       var opOwnBox = h('div', { class: 'ownops' });
       opOwnBox.style.display = 'none';

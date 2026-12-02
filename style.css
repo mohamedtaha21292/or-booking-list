@@ -233,3 +233,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sugrow .suglbl { color: #7b8c8e; font-size: 11px; font-weight: 700; }
 .sugchip { max-width: 100%; padding: 7px 11px; border: 1px solid #cfe3e2; border-radius: 999px; background: #eef7f6; color: #17555c; font-family: inherit; font-size: 13px; font-weight: 700; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sugchip:active { background: #dcefed; border-color: #a9d3d1; }
+
+/* Arabic name -> English preview under the operations box */
+.trprev { margin: 7px 0 0; font-size: 12.5px; font-weight: 700; color: #17555c; text-align: right; line-height: 1.5; }
+.trprev .trlbl { color: #7b8c8e; font-weight: 400; }
+.trprev .unk { color: #b45309; }

@@ -673,14 +673,31 @@
         op.value = before + n + op.value.slice(c.e);
         var p = (before + n).length;
         try { op.setSelectionRange(p, p); } catch (err) {}
-        op.focus(); opsug.refresh();
+        op.focus(); refreshOp();
       }, function () { return lineAt(op).t; });
-      op.addEventListener('input', function () { opsug.refresh(); });
-      op.addEventListener('click', function () { opsug.refresh(); });
-      op.addEventListener('keyup', function (ev) { var k = ev.key; if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End') opsug.refresh(); });
+      /* Arabic names are translated on this device only (artrans.js); the line below shows what will be saved. */
+      var opPrev = h('p', { class: 'trprev' });
+      function drawPrev() {
+        var line = lineAt(op).t, unk = false;
+        opPrev.innerHTML = '';
+        if (!line || !window.ArTrans || !ArTrans.hasAr(line)) { opPrev.style.display = 'none'; return; }
+        opPrev.style.display = '';
+        opPrev.appendChild(h('span', { class: 'trlbl' }, 'هيتسجل بالإنجليزي: '));
+        ArTrans.parts(line).forEach(function (p, idx) {
+          if (idx) opPrev.appendChild(document.createTextNode(' '));
+          if (p.u) { unk = true; opPrev.appendChild(h('b', { class: 'unk' }, p.t)); }
+          else opPrev.appendChild(document.createTextNode(p.t));
+        });
+        if (unk) opPrev.appendChild(h('span', { class: 'trlbl' }, ' · الكلمة البرتقالية مش في القاموس، عدّلها أو سيبها زي ما هي'));
+      }
+      function refreshOp() { opsug.refresh(); drawPrev(); }
+      op.addEventListener('input', refreshOp);
+      op.addEventListener('click', refreshOp);
+      op.addEventListener('keyup', function (ev) { var k = ev.key; if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End') refreshOp(); });
       var drsug = sugRow('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); drsug.refresh(); }, function () { return dr.value; });
       dr.addEventListener('input', function () { drsug.refresh(); });
-      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opsug));
+      drawPrev();
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opPrev, opsug));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr, drsug));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
@@ -690,6 +707,7 @@
         if (!dt.value) { toast('حدد التاريخ'); return; }
         tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        if (window.ArTrans) lines = lines.map(function (l) { var e = ArTrans.hasAr(l) ? ArTrans.toEn(l) : ''; return e || l; });
         lines.forEach(function (line, i) {
           var o = { op: line, dr: dr.value.trim(), date: dt.value, time: (i === 0) ? (tmv || '') : '', status: curSt, why: (curSt === 'cancelled' || curSt === 'postponed') ? why.value.trim() : '' };
           if (entry && i === 0) { for (var k in o) entry[k] = o[k]; entry.sent = false; }

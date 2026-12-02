@@ -304,8 +304,39 @@
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
       h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع'),
       h('button', { class: 'btn red', onclick: clearAll }, svg('trash', 20), 'مسح كل الحالات')));
+    app.appendChild(h('div', { class: 'row2' },
+      h('button', { class: 'btn light', onclick: function () { go('#/names'); } }, svg('copy', 20), 'الأسماء المحفوظة')));
     app.appendChild(authRow());
     app.appendChild(h('div', { class: 'hint' }, 'القائمة مشتركة بين كل الأجهزة · التعديل للمسؤول والمشرف'));
+  }
+
+  /* كل الأسماء المحفوظة في مكان واحد: الحذف هنا، والفورم بيفضل بسيط */
+  function namesPage() {
+    app.appendChild(top('الأسماء المحفوظة', 'دوس على الاسم لحذفه', '#/rooms', 'copy'));
+    var drs = suggList('dr');
+    app.appendChild(h('div', { class: 'nmh' }, 'الاستشاريين · ' + drs.length));
+    if (!drs.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش أسماء محفوظة لسه'));
+    var w = h('div', { class: 'sugc' });
+    drs.forEach(function (it) { w.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dr', it, render); } }, it.n)); });
+    app.appendChild(w);
+    var dps = suggList('dp'), ops = suggList('op');
+    app.appendChild(h('div', { class: 'nmh' }, 'العمليات · ' + (dps.length + ops.length)));
+    if (!dps.length && !ops.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات محفوظة لسه'));
+    var by = {}, order = [];
+    dps.forEach(function (it) { var k = drK(it.dr); if (!by[k]) { by[k] = { dr: it.dr, items: [] }; order.push(k); } by[k].items.push(it); });
+    order.forEach(function (k) {
+      app.appendChild(h('div', { class: 'nmsub' }, 'د. ' + by[k].dr));
+      var box = h('div', { class: 'sugc' });
+      by[k].items.forEach(function (it) { box.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dp', it, render); } }, it.n)); });
+      app.appendChild(box);
+    });
+    if (ops.length) {
+      app.appendChild(h('div', { class: 'nmsub' }, 'عمليات عامة'));
+      var box2 = h('div', { class: 'sugc' });
+      ops.forEach(function (it) { box2.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('op', it, render); } }, it.n)); });
+      app.appendChild(box2);
+    }
+    app.appendChild(h('div', { class: 'hint' }, 'أي اسم أو عملية تحفظها بتبان هنا وفي الاقتراحات وقت الكتابة.'));
   }
 
   function backup() {
@@ -439,6 +470,54 @@
   ];
   /* A patient cell: a name followed by age and sex, like "AHMED NASR (M, 40)" or "(W, 63)". */
   function patientCell(t) { return /\(\s*[MW]\s*,\s*\d{1,3}\s*\)/i.test(String(t || '')); }
+  /* Arabic letters -> Latin, so an Arabic name can be compared with an English one. */
+  var AR2L = { 'ا': 'a', 'أ': 'a', 'إ': 'a', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'g', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'k', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ة': 'a', 'ء': '', 'ئ': 'y', 'ؤ': 'w' };
+  function latToks(s) {
+    s = String(s || '').toLowerCase();
+    var out = '';
+    for (var i = 0; i < s.length; i++) { var ch = s.charAt(i); out += (AR2L[ch] !== undefined ? AR2L[ch] : ch); }
+    return out.replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean)
+      .map(function (w) { return w.replace(/[aeiouwy]/g, '').replace(/(.)\1+/g, '$1'); })
+      .filter(function (w) { return w.length > 1; });
+  }
+  function latSkel(s) { return latToks(s).slice().sort().join(' '); }
+  function hasAr(s) { return /[\u0600-\u06FF]/.test(String(s || '')); }
+  function tokMatch(a, b) {
+    if (!a || !b) return false;
+    return a === b || (Math.min(a.length, b.length) >= 2 && Math.abs(a.length - b.length) <= 1 && (a.indexOf(b) === 0 || b.indexOf(a) === 0));
+  }
+  /* Common first names: enough to tell "MEGREYA AHMED" (family first) from "DONYA MAHMOUD". */
+  var FIRST_SK = {};
+  ('mohamed mohammed mahmoud ahmed ahmad mostafa mustafa ali hassan hussein ibrahim youssef yusuf omar amr khaled tarek tarik hany sherif wael walid sameh ashraf ayman gamal magdy samir nabil adel emad rafat salah saad fady nader ramy rami tamer hossam husam islam marwan karim kareem hazem shadi aly abdallah abdullah mohsen reda safwat shawky sobhy talaat yasser zakaria fouad fares moataz mokhtar nour hala donya dina mona sara sarah rania dalia heba aya marwa nada salma yasmin yasmine fatma faten amani enas manal doaa asmaa shimaa eman nesma reham ghada hoda sahar sanaa abeer amal wafaa hana hanaa hanan mai mariam maryam naglaa nabila soha somaya sabreen walaa wessam basma menna alaa esraa rana shahd shorouk tasneem yara yomna diana demiana kamal gaber').split(' ').forEach(function (n) { FIRST_SK[latSkel(n)] = 1; });
+  function isFirstName(w) { var k = latSkel(w); return !!k && !!FIRST_SK[k]; }
+  /* The hospital sheet writes the family name first ("MEGREYA AHMED"); we keep doctor names
+     first name first ("Ahmed Megreya"). Arabic names are already in that order, and a name that
+     already starts with a first name is left alone. */
+  function flipDr(s) {
+    var v = String(s || '').replace(/\s+/g, ' ').trim();
+    if (!v || hasAr(v)) return v;
+    var parts = v.split(' '), i = 0;
+    if (parts.length >= 3 && /^(prof\.?|dr\.?|doctor)$/i.test(parts[0])) i = 1;
+    if (parts.length - i < 2) return v;
+    if (isFirstName(parts[i])) return v;          /* already first name first */
+    if (!isFirstName(parts[i + 1])) return v;     /* no clear sign it is reversed */
+    var t = parts[i]; parts[i] = parts[i + 1]; parts[i + 1] = t;
+    return parts.join(' ');
+  }
+  /* the saved English name written in the order the Arabic was typed */
+  function nameInOrder(typed, saved) {
+    var words = String(saved || '').split(/\s+/).filter(Boolean), title = '', used = {}, out = [];
+    if (words.length > 1 && /^(prof\.?|dr\.?|doctor)$/i.test(words[0])) { title = words.shift(); }
+    latToks(typed).forEach(function (t) {
+      for (var i = 0; i < words.length; i++) {
+        if (used[i]) continue;
+        var u = latToks(words[i])[0] || '';
+        if (tokMatch(u, t)) { used[i] = 1; out.push(words[i]); return; }
+      }
+    });
+    words.forEach(function (w, i) { if (!used[i]) out.push(w); });
+    return (title ? title + ' ' : '') + out.join(' ');
+  }
   function cellInfo(c, ss) {
     if (!c) return { txt: '', num: null, isNum: false };
     var raw = c.v == null ? '' : String(c.v);
@@ -534,7 +613,7 @@
         if (!time && cd.isNum && cd.num >= 1 && cd.num < 73051) { var fr = cd.num - Math.floor(cd.num); if (fr > 0.0001) time = excelTime(fr); }
       }
       if (!d) { for (var di = 0; di < r.length; di++) { if (di === colOf.time) continue; var c2 = r[di]; if (!c2) continue; var dd = toDateStr({ t: c2.isNum ? null : 'inlineStr', v: c2.isNum ? c2.num : c2.txt }); if (dd) { d = dd; break; } } }
-      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: dr, sp: '', time: time, date: d });
+      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: flipDr(dr), sp: '', time: time, date: d });
     });
     /* one-day sheet (a merged date cell repeats down the column): fill the blanks from it.
        A sheet with several dates leaves the blank rows empty so the preview asks for their date. */
@@ -840,26 +919,11 @@
       }
       ['input', 'keyup', 'click', 'focus'].forEach(function (ev) { op.addEventListener(ev, drawPrev); });
       function drK(s) { return String(s || '').replace(/^\u062F\.?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
-      /* An Arabic name typed here is matched to the saved English spelling by its consonant
-         skeleton: احمد مجريا -> ahmd mjrya -> hmd mgry, and Megreya Ahmed -> mgry hmd. */
-      var AR2L = { 'ا': 'a', 'أ': 'a', 'إ': 'a', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'g', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'k', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ة': 'a', 'ء': '', 'ئ': 'y', 'ؤ': 'w' };
-      function latToks(s) {
-        s = String(s || '').toLowerCase();
-        var out = '';
-        for (var i = 0; i < s.length; i++) { var ch = s.charAt(i); out += (AR2L[ch] !== undefined ? AR2L[ch] : ch); }
-        return out.replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean)
-          .map(function (w) { return w.replace(/[aeiouwy]/g, '').replace(/(.)\1+/g, '$1'); })
-          .filter(function (w) { return w.length > 1; });
-      }
-      function latSkel(s) { return latToks(s).slice().sort().join(' '); }
-      function hasAr(s) { return /[\u0600-\u06FF]/.test(String(s || '')); }
       /* every word of the typed name is in the saved name (احمد فؤاد -> Ahmed Fouad AHMED) */
       function nameMatch(a, b) {
         var ta = latToks(a), tb = latToks(b);
         if (ta.length < 2 || !tb.length) return false;
-        return ta.every(function (t) {
-          return tb.some(function (u) { return u === t || (Math.min(t.length, u.length) >= 2 && Math.abs(t.length - u.length) <= 1 && (u.indexOf(t) === 0 || t.indexOf(u) === 0)); });
-        });
+        return ta.every(function (t) { return tb.some(function (u) { return tokMatch(u, t); }); });
       }
       /* the saved name that an Arabic name points at: the English spelling when there is one */
       function drMatchSaved(v) {
@@ -880,63 +944,51 @@
       function delBtn(kind, item, rebuild) {
         return h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف', onclick: function (ev) { ev.preventDefault(); ev.stopPropagation(); delSugg(kind, item, rebuild); } }, '\u2715');
       }
-      /* 1) الاستشاري: التاب على الخانة بيفتح الأسماء المحفوظة، والكتابة بتفلترها */
-      var drPanel = h('div', { class: 'pklist sugp' });
-      drPanel.style.display = 'none';
+      /* Saved names show up only while typing: a short row of taps under the field.
+         Nothing opens on a tap or a focus, so the form stays one screen and two fields. */
+      var drPanel = h('div', { class: 'sugc' }); drPanel.style.display = 'none';
+      var opPanel = h('div', { class: 'sugc' }); opPanel.style.display = 'none';
+      function chips(box, items, onPick) {
+        box.innerHTML = '';
+        items.slice(0, 6).forEach(function (n) {
+          box.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { onPick(n); box.style.display = 'none'; } }, n));
+        });
+        box.style.display = box.childNodes.length ? '' : 'none';
+      }
       function buildDr() {
-        var q = String(dr.value || '').trim().toLowerCase();
         var raw = String(dr.value || '').trim();
-        var sk = hasAr(raw) ? latSkel(raw) : '';
-        var list = suggList('dr').filter(function (it) {
-          if (!q) return true;
-          if (String(it.n || '').toLowerCase().indexOf(q) >= 0) return true;
-          if (drK(it.n).indexOf(drK(raw)) >= 0) return true;
-          return hasAr(raw) && nameMatch(raw, it.n);
+        if (!raw) { drPanel.style.display = 'none'; return; }
+        var q = raw.toLowerCase(), k = drK(raw), seen = {}, list = [];
+        suggList('dr').forEach(function (it) {
+          var n = String(it.n || '');
+          if (n.trim().toLowerCase() === q) return;
+          if (!(n.toLowerCase().indexOf(q) >= 0 || drK(n).indexOf(k) >= 0 || (hasAr(raw) && nameMatch(raw, n)))) return;
+          var key = drK(n); if (seen[key]) return; seen[key] = 1;
+          list.push(n);
         });
-        drPanel.innerHTML = '';
-        if (!list.length) { drPanel.appendChild(h('div', { class: 'pkempty' }, q ? 'مفيش اسم مطابق — الاسم الجديد هيتحفظ مع الحالة' : 'مفيش أسماء محفوظة لسه — أول ما تحفظ حالة هيتحفظ الاسم')); return; }
-        list.forEach(function (it) {
-          var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { dr.value = String(it.n).slice(0, 60); drPanel.style.display = 'none'; drawOps(true); } }, it.n));
-          if (canEdit()) r.appendChild(delBtn('dr', it, buildDr));
-          drPanel.appendChild(r);
-        });
+        chips(drPanel, list, function (n) { dr.value = String(n).slice(0, 60); drawOps(); op.focus(); });
       }
-      /* 2) العمليات: التاب على الصندوق بيفتح عمليات الاستشاري (أو العامة لو مفيش استشاري) */
-      var opPanel = h('div', { class: 'pklist sugp' });
-      opPanel.style.display = 'none';
-      function drawOps(open) {
-        var name = dr.value.trim(), cur = lineAt(op).t.trim().toLowerCase();
-        if (/[\u0600-\u06FF]/.test(cur)) cur = ''; /* Arabic being typed: keep the English list visible */
-        var own = name ? dpFor(name) : [];
+      function drawOps() {
+        var cur = lineAt(op).t.trim();
+        if (!cur) { opPanel.style.display = 'none'; return; }
+        var q = cur.toLowerCase();
+        if (hasAr(cur) && window.ArTrans) { var en = ArTrans.toEn(cur); if (en) q = en.toLowerCase(); }
+        var name = dr.value.trim(), own = name ? dpFor(name) : [];
         var all = own.length ? own : suggList('op');
-        var items = cur ? all.filter(function (it) { return String(it.n || '').toLowerCase().indexOf(cur) >= 0; }) : all;
-        if (!items.length) items = all;
-        opPanel.innerHTML = '';
-        if (!items.length) {
-          opPanel.appendChild(h('div', { class: 'pkempty' }, name ? 'مفيش عمليات محفوظة للاستشاري ده — اكتب العملية وهتتحفظ مع الحالة' : 'مفيش عمليات محفوظة لسه — اكتب العملية وهتتحفظ مع الحالة'));
-        } else {
-          items.forEach(function (it) {
-            var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { putLine(it.n); drawOps(false); } }, it.n));
-            if (canEdit()) r.appendChild(delBtn(own.length ? 'dp' : 'op', it, function () { drawOps(false); }));
-            opPanel.appendChild(r);
-          });
-        }
-        if (open) opPanel.style.display = '';
+        var names = all.map(function (it) { return String(it.n || ''); });
+        var items = names.filter(function (n) { var l = n.toLowerCase(); return l !== q && l.indexOf(q) >= 0; });
+        if (!items.length && q.length >= 3) items = names.filter(function (n) { return n.toLowerCase().split(/\s+/).some(function (w) { return w.indexOf(q) >= 0; }); });
+        if (!items.length) items = names.filter(function (n) { return q.indexOf(n.toLowerCase()) >= 0; });
+        chips(opPanel, items, function (n) { putLine(n); });
       }
-      function openDr() { buildDr(); drPanel.style.display = ''; }
-      function openOps() { drawOps(true); }
       dr.addEventListener('blur', function () {
         var raw = dr.value.trim();
         if (!hasAr(raw)) return;
         var hit = drMatchSaved(raw);
-        if (hit) { dr.value = hit.slice(0, 60); drawOps(false); }
+        if (hit) { dr.value = nameInOrder(raw, hit).slice(0, 60); drPanel.style.display = 'none'; drawOps(); }
       });
-      dr.addEventListener('focus', openDr);
-      dr.addEventListener('input', openDr);
-      dr.addEventListener('click', openDr);   /* a second tap on an already focused field opens it again */
-      op.addEventListener('focus', openOps);
-      op.addEventListener('input', openOps);
-      op.addEventListener('click', openOps);
+      dr.addEventListener('input', buildDr);
+      op.addEventListener('input', drawOps);
       function outsideTap(ev) {
         if (!document.body.contains(sh)) { document.removeEventListener('click', outsideTap, true); return; }
         if (drPanel.contains(ev.target) || ev.target === dr || opPanel.contains(ev.target) || ev.target === op) return;
@@ -952,7 +1004,7 @@
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value) { toast('حدد التاريخ'); return; }
         tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; }
-        if (hasAr(dr.value)) { var hit = drMatchSaved(dr.value.trim()); if (hit) dr.value = hit.slice(0, 60); }
+        if (hasAr(dr.value)) { var hit = drMatchSaved(dr.value.trim()); if (hit) dr.value = nameInOrder(dr.value.trim(), hit).slice(0, 60); }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         if (window.ArTrans) lines = lines.map(function (l) { var e = ArTrans.hasAr(l) ? ArTrans.toEn(l) : ''; return e || l; });
         if (window.OrOcr) lines = lines.map(function (l) { return window.OrOcr.shortOp(l); });
@@ -967,7 +1019,7 @@
         if (sg.length && window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
         sessionStorage.setItem('or-lastdate', dt.value);
         save(); close(); render(); toast('تم الحفظ');
-      } }, 'حفظ'));
+      } }, svg('check', 22), 'حفظ الحالة'));
       if (entry) sh.appendChild(h('button', { class: 'btn red', onclick: function () {
         close(); confirmBox('حذف هذه العملية؟', 'حذف', function () { state.entries = state.entries.filter(function (e) { return e.id !== entry.id; }); save(); render(); });
       } }, svg('trash', 20), 'حذف'));
@@ -1467,6 +1519,7 @@
     if (hsh === '#/pending') return pendingPage();
     if (hsh === '#/upcoming') return upcomingPage();
     if (hsh === '#/rooms') return rooms();
+    if (hsh === '#/names') return namesPage();
     welcome();
   }
   function authRow() {

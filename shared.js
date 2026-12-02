@@ -134,6 +134,8 @@
       var k = it.k === 'dr' ? 'dr' : (it.k === 'dp' ? 'dp' : 'op');
       var n = String(it.n || '').replace(/\s+/g, ' ').trim();
       if (!n) return;
+      /* never save a consultant suggestion that is a number, a time or a patient name with age/sex */
+      if (k === 'dr' && (!/[\u0600-\u06FFA-Za-z]/.test(n) || /\(\s*[MW]\s*,\s*\d{1,3}\s*\)/i.test(n))) return;
       n = n.slice(0, 160);
       var dv = k === 'dp' ? String(it.dr || '').replace(/\s+/g, ' ').trim().slice(0, 160) : '';
       if (k === 'dp' && !dv) return;

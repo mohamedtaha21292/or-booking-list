@@ -264,3 +264,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pkmini:active { background: #dcefed; }
 .pkwrap input { padding-inline-end: 88px; }
 .pk-ico { color: #0f5a63; font-size: 15px; }
+
+/* live English preview under the operations box, and the per-consultant procedure buttons */
+.optools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.opprev { font-size: 13px; font-weight: 700; color: #2a6f97; direction: ltr; text-align: left; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.optools .pkbtns { flex: 0 0 auto; }

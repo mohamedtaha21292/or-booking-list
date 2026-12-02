@@ -14,7 +14,7 @@
   var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
 
   var db = null, auth = null, admin = false, manager = false, email = '';
-  var rooms = null, entries = null, meta = null, sugg = { op: [], dr: [] }, onData = null, onAuth = null, started = false;
+  var rooms = null, entries = null, meta = null, sugg = { op: [], dr: [], dp: [] }, onData = null, onAuth = null, started = false;
 
   function keys(e) {
     return {
@@ -64,13 +64,21 @@
       }, function () { meta = meta || {}; fire(); });
       /* Remembered names for the manual entry form: every operation and consultant typed once can be picked next time. */
       db.collection('or_sugg').onSnapshot(function (s) {
-        var o = { op: [], dr: [] };
+        var o = { op: [], dr: [], dp: [] };
         s.docs.forEach(function (d) {
-          var x = d.data() || {}, k = x.k === 'dr' ? 'dr' : 'op', n = String(x.n || '').trim();
-          if (n) o[k].push({ n: n, at: Number(x.at || 0), id: d.id });
+          var x = d.data() || {}, n = String(x.n || '').trim();
+          if (!n) return;
+          if (x.k === 'dp') {
+            var dv = String(x.dr || '').replace(/\s+/g, ' ').trim();
+            if (dv) o.dp.push({ n: n, dr: dv, at: Number(x.at || 0), id: d.id });
+            return;
+          }
+          var k = x.k === 'dr' ? 'dr' : 'op';
+          o[k].push({ n: n, at: Number(x.at || 0), id: d.id });
         });
         o.op.sort(function (a, b) { return b.at - a.at; });
         o.dr.sort(function (a, b) { return b.at - a.at; });
+        o.dp.sort(function (a, b) { return b.at - a.at; });
         sugg = o; fire();
       }, function () { fire(); });
     } catch (e) {
@@ -116,18 +124,24 @@
     return db.collection('or_meta').doc('state').set({ active: String(b) }).catch(function () {});
   }
   function hash(s) { var x = 5381, i; for (i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) >>> 0; return x.toString(36); }
-  /* Save typed operation / consultant names so they can be picked from a list later. Items: [{k:'op'|'dr', n:'name'}] */
+  /* Save typed names so they can be picked from a list later.
+     Items: [{k:'dr', n:'name'}] a consultant, [{k:'dp', n:'procedure', dr:'name'}] a procedure that consultant does. */
   function saveSugg(items) {
     if (!db || !items || !items.length) return;
     var done = {}, now = Date.now();
     items.forEach(function (it) {
-      var n = String((it && it.n) || '').replace(/\s+/g, ' ').trim();
+      if (!it) return;
+      var k = it.k === 'dr' ? 'dr' : (it.k === 'dp' ? 'dp' : 'op');
+      var n = String(it.n || '').replace(/\s+/g, ' ').trim();
       if (!n) return;
-      var k = it.k === 'dr' ? 'dr' : 'op';
       n = n.slice(0, 160);
-      var id = k + '_' + hash(n.toLowerCase());
+      var dv = k === 'dp' ? String(it.dr || '').replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+      if (k === 'dp' && !dv) return;
+      var id = k + '_' + hash((dv ? dv.toLowerCase() + '|' : '') + n.toLowerCase());
       if (done[id]) return; done[id] = 1;
-      db.collection('or_sugg').doc(id).set({ k: k, n: n, at: now }).catch(function () {});
+      var doc = { k: k, n: n, at: now };
+      if (dv) doc.dr = dv;
+      db.collection('or_sugg').doc(id).set(doc).catch(function () {});
     });
   }
   function delSugg(id) {

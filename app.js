@@ -66,7 +66,7 @@
     try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
     if (!state || !state.rooms || !state.rooms.length) state = { rooms: defaultRooms(), entries: (state && state.entries) || [] };
     if (!state.entries) state.entries = [];
-    if (!state.sugg) state.sugg = { op: [], dr: [] };
+    if (!state.sugg) state.sugg = { op: [], dr: [], dp: [] };
   }
   function mirror() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function snapOf(s) {
@@ -627,7 +627,7 @@
   }
   function dropSugg(kind, item, after) {
     if (window.ORCloud && ORCloud.delSugg && item.id) ORCloud.delSugg(item.id);
-    state.sugg = state.sugg || { op: [], dr: [] };
+    state.sugg = state.sugg || { op: [], dr: [], dp: [] };
     state.sugg[kind] = (state.sugg[kind] || []).filter(function (x) { return x.id !== item.id; });
     if (after) after();
     toast('اتمسح من المحفوظة');
@@ -677,7 +677,56 @@
       function drawSt() { whyBox.style.display = (curSt === 'cancelled' || curSt === 'postponed') ? '' : 'none'; stRow.innerHTML = ''; (entry ? ST_KEYS : ['booked', 'postponed']).forEach(function (k) { var on = curSt === k; var b = h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[k].c + ';color:#fff;border-color:' + ST[k].c : '', onclick: function () { curSt = k; drawSt(); } }, ST[k].l); stRow.appendChild(b); }); }
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
-      var drsug = pickList('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); });
+      /* one clear line under the box: what will actually be saved in English */
+      var opPrev = h('div', { class: 'opprev' });
+      function drawPrev() {
+        var line = lineAt(op).t.trim();
+        var en = (window.ArTrans && line && ArTrans.hasAr(line)) ? ArTrans.toEn(line) : '';
+        if (!en) { opPrev.textContent = ''; opPrev.style.display = 'none'; return; }
+        if (window.OrOcr) en = window.OrOcr.shortOp(en);
+        opPrev.style.display = '';
+        opPrev.textContent = '\u2190 ' + en;
+      }
+      ['input', 'keyup', 'click', 'focus'].forEach(function (ev) { op.addEventListener(ev, drawPrev); });
+      /* the procedures this consultant does, kept per doctor */
+      function drK(s) { return String(s || '').replace(/^\u062F\.?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+      function dpFor(name) { var k = drK(name); if (!k) return []; return ((state.sugg && state.sugg.dp) || []).filter(function (x) { return drK(x.dr) === k; }); }
+      function putLine(n) {
+        var c = lineAt(op), before = op.value.slice(0, c.s), after = op.value.slice(c.e);
+        op.value = before + n + after;
+        var p = (before + n).length;
+        try { op.setSelectionRange(p, p); } catch (err) {}
+        op.focus(); drawPrev();
+      }
+      var dpPanel = h('div', { class: 'pklist' });
+      dpPanel.style.display = 'none';
+      dpPanel.build = function () {
+        var name = dr.value.trim();
+        dpPanel.innerHTML = '';
+        if (!name) { dpPanel.appendChild(h('div', { class: 'pkempty' }, 'اكتب اسم الاستشاري الأول')); return; }
+        var list = dpFor(name);
+        if (!list.length) { dpPanel.appendChild(h('div', { class: 'pkempty' }, 'مفيش عمليات محفوظة للاستشاري ده — اكتب العملية واضغط ＋')); return; }
+        list.forEach(function (it) {
+          var row = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { dpPanel.style.display = 'none'; putLine(it.n); } }, it.n));
+          if (canEdit()) row.appendChild(h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف العملية', onclick: function (ev) { ev.stopPropagation(); delSugg('dp', it, function () { dpPanel.build(); }); } }, '\u2715'));
+          dpPanel.appendChild(row);
+        });
+      };
+      function saveDp() {
+        var name = dr.value.trim();
+        if (!name) { toast('اكتب اسم الاستشاري الأول'); return; }
+        var line = lineAt(op).t.trim();
+        if (!line) { toast('اكتب اسم العملية الأول'); return; }
+        var en = (window.ArTrans && ArTrans.hasAr(line)) ? ArTrans.toEn(line) : line;
+        if (window.OrOcr) en = window.OrOcr.shortOp(en);
+        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dp', n: en, dr: name }]);
+        toast('اتحفظت عملية الاستشاري');
+        setTimeout(function () { dpPanel.build(); }, 600);
+      }
+      var opTools = h('div', { class: 'optools' }, opPrev, h('div', { class: 'pkbtns' },
+        h('button', { type: 'button', class: 'pkmini', 'aria-label': 'احفظ العملية للاستشاري', onclick: function (ev) { ev.preventDefault(); saveDp(); } }, '\uFF0B'),
+        h('button', { type: 'button', class: 'pkmini', 'aria-label': 'عمليات الاستشاري', onclick: function (ev) { ev.preventDefault(); togglePick(dpPanel); } }, '\u25BE')));
+      var drsug = pickList('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); dpPanel.build(); if (dpFor(dr.value).length) dpPanel.style.display = ''; });
       function saveDr() {
         var n = dr.value.trim();
         if (!n) { toast('اكتب اسم الاستشاري الأول'); return; }
@@ -688,7 +737,7 @@
       var drBox = h('div', { class: 'pkwrap' }, dr, h('div', { class: 'pkbtns' },
         h('button', { type: 'button', class: 'pkmini', 'aria-label': 'احفظ الاسم', onclick: function (ev) { ev.preventDefault(); saveDr(); } }, '\uFF0B'),
         h('button', { type: 'button', class: 'pkmini', 'aria-label': 'الأسماء المحفوظة', onclick: function (ev) { ev.preventDefault(); togglePick(drsug); } }, '\u25BE')));
-      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op));
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opTools, dpPanel));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), drBox, drsug));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
@@ -706,7 +755,8 @@
           else { o.cs = ''; o.id = uid(); o.room = room.id; o.sent = false; o.at = Date.now() + i; state.entries.push(o); }
         });
         var sg = [];
-        var dv = dr.value.trim(); if (dv) sg.push({ k: 'dr', n: dv });
+        var dv = dr.value.trim();
+        if (dv) { sg.push({ k: 'dr', n: dv }); lines.forEach(function (l) { sg.push({ k: 'dp', n: l, dr: dv }); }); }
         if (sg.length && window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
         sessionStorage.setItem('or-lastdate', dt.value);
         save(); close(); render(); toast('تم الحفظ');
@@ -714,6 +764,7 @@
       if (entry) sh.appendChild(h('button', { class: 'btn red', onclick: function () {
         close(); confirmBox('حذف هذه العملية؟', 'حذف', function () { state.entries = state.entries.filter(function (e) { return e.id !== entry.id; }); save(); render(); });
       } }, svg('trash', 20), 'حذف'));
+      drawPrev();
       setTimeout(function () { if (!entry) op.focus(); }, 80);
     });
   }
@@ -1280,7 +1331,7 @@
     var local = { rooms: state.rooms.slice(), entries: state.entries.slice() };
     var first = !cloudReady;
     var roomsIn = (d.rooms && d.rooms.length) ? d.rooms.slice() : defaultRooms();
-    state = { rooms: roomsIn, entries: (d.entries || []).slice(), sugg: d.sugg || { op: [], dr: [] } };
+    state = { rooms: roomsIn, entries: (d.entries || []).slice(), sugg: d.sugg || { op: [], dr: [], dp: [] } };
     cloudReady = true;
     activeBatch = (d.meta && d.meta.state && d.meta.state.active) || '';
     if (!activeBatch && window.ORCloud && ORCloud.setActiveBatch) {

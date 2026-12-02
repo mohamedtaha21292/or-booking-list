@@ -379,7 +379,7 @@
     });
     return out;
   }
-  function serialDate(n) { var d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function serialDate(n) { var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
   /* A real date cell only: an Excel date serial in the 2000-2100 window, or a date written with a year
      between 2000 and 2100. Times, plain numbers and 2-digit years such as 01/01/53 are refused, so a
      time column can never turn into 01/01/1953. */
@@ -415,7 +415,10 @@
   function looksLikeName(v) {
     v = String(v || '').trim();
     if (!v || !hasLetters(v)) return false;
-    if (/^[A-Z][A-Z0-9 .\-]*$/.test(v) && v.length <= 16 && !/\s{2,}/.test(v)) return false; /* all-caps code */
+    /* a unit code is one all-caps token (ARUROLOP) or a short code pair (ULTRA MAJ);
+       a consultant written in capitals has a real name's worth of words (PROF AMR MAHER) */
+    if (/^[A-Z0-9][A-Z0-9.\-]*$/.test(v)) return false;
+    if (/^[A-Z0-9 .\-]+$/.test(v)) { var ws = v.split(/\s+/).filter(Boolean); if (ws.length < 3 && v.length <= 16) return false; }
     if (/^[\d.\s]+$/.test(v)) return false;
     return true;
   }
@@ -424,14 +427,18 @@
      what the cells actually contain when there is not: a procedure column, a consultant
      column, a time column (Excel time fractions become HH:MM), a date column. Patient
      columns, serial numbers, specialty and unit codes are left out. */
+  /* Header words, checked in this order. Patient / name / age / sex and the second team column
+     are recognised first so a patient name column can never be taken as the consultant. */
   var HDR = [
-    ['dr', /(استشاري|الإستشاري|الطبيب|طبيب|دكتور|doctor|surgeon|consultant)/i],
+    ['skip', /(team\s*[2-9]|مريض|المريض|patient|اسم|name|sex|age|عمر|سن|رقم|number|hospital|code|تخصص|special|unit|قسم|diagnos|ward|bed)/i],
+    ['dr', /(team\s*1|team|استشاري|الإستشاري|الطبيب|طبيب|دكتور|doctor|surgeon|consultant)/i],
     ['op', /(عملي|عملية|العمليات|operation|procedure|surgery|proc\b)/i],
     ['time', /(وقت|الوقت|الساعة|الساعه|time|start)/i],
     ['date', /(تاريخ|التاريخ|date)/i],
-    ['room', /(غرفة|غرف|room|theatre)/i],
-    ['skip', /(مريض|المريض|patient|sex|age|عمر|سن|رقم|number|hospital|id\b|code|تخصص|special|unit|قسم|diagnos)/i]
+    ['room', /(غرفة|غرف|room|theatre)/i]
   ];
+  /* A patient cell: a name followed by age and sex, like "AHMED NASR (M, 40)" or "(W, 63)". */
+  function patientCell(t) { return /\(\s*[MW]\s*,\s*\d{1,3}\s*\)/i.test(String(t || '')); }
   function cellInfo(c, ss) {
     if (!c) return { txt: '', num: null, isNum: false };
     var raw = c.v == null ? '' : String(c.v);
@@ -459,13 +466,13 @@
       });
       if (m && (Object.keys(m).indexOf('0') >= 0 || true) && hits >= 2 && (Object.keys(m).some(function (k) { return m[k] === 'op'; }) || Object.keys(m).some(function (k) { return m[k] === 'dr'; }))) { map = m; hdr = ri; break; }
     }
-    var colOf = {};
-    Object.keys(map).forEach(function (ci) { var k = map[ci]; if (!colOf[k]) colOf[k] = +ci; });
+    var colOf = {}, hdrCols = {};
+    Object.keys(map).forEach(function (ci) { var k = map[ci]; if (!colOf[k]) { colOf[k] = +ci; hdrCols[+ci] = 1; } });
     var body = hdr >= 0 ? info.slice(hdr + 1) : info;
     /* 2) no header (or a missing column): profile what the cells contain */
     var width = 0; body.forEach(function (r) { width = Math.max(width, r.length); });
     var prof = [];
-    for (var i = 0; i < width; i++) prof.push({ i: i, count: 0, letters: 0, names: 0, frac: 0, serial: 0, dates: 0, lenSum: 0, rooms: 0 });
+    for (var i = 0; i < width; i++) prof.push({ i: i, count: 0, letters: 0, names: 0, frac: 0, serial: 0, dates: 0, lenSum: 0, rooms: 0, pat: 0 });
     body.forEach(function (r) {
       r.forEach(function (c, ci) {
         if (!c || (!c.txt && !c.isNum)) return;
@@ -476,8 +483,9 @@
           if (c.num > 36526 && c.num < 73051) p.serial++;
           return;
         }
+        if (patientCell(c.txt)) p.pat++;
         if (hasLetters(c.txt)) { p.letters++; p.lenSum += c.txt.length; }
-        if (looksLikeName(c.txt)) p.names++;
+        if (looksLikeName(c.txt) && !patientCell(c.txt)) p.names++;
         if (/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}$/.test(c.txt)) p.dates++;
         if (/^OR\s*[-–]?\s*\d{1,2}$/i.test(c.txt)) p.rooms++;
       });
@@ -492,6 +500,8 @@
       return bestScore > 0 ? best : -1;
     }
     var used = [];
+    /* a column holding patient names / ages is never a consultant, procedure or room column */
+    prof.forEach(function (p) { if (p.pat >= Math.max(1, p.count * 0.3)) used.push(p.i); });
     if (colOf.date == null) { var dc = pick(function (p) { return p.serial * 3 + p.dates; }); if (dc >= 0) { colOf.date = dc; used.push(dc); } }
     if (colOf.time == null) { var tc = pick(function (p) { return p.frac; }, used); if (tc >= 0) { colOf.time = tc; used.push(tc); } }
     if (colOf.op == null) { var oc = pick(function (p) { return p.letters ? p.letters * (p.lenSum / p.letters) : 0; }, used); if (oc >= 0) { colOf.op = oc; used.push(oc); } }
@@ -510,12 +520,19 @@
       var op = at(colOf.op).txt;
       if (!op || !hasLetters(op) || hdrKind(op) === 'op' || hdrKind(op) === 'skip') return;
       var dr = '';
-      if (colOf.dr != null) { var dv = at(colOf.dr).txt; if (looksLikeName(dv)) dr = dv; }
+      if (colOf.dr != null) {
+        var dv = at(colOf.dr).txt;
+        if (dv && hasLetters(dv) && !patientCell(dv) && (hdrCols[colOf.dr] || looksLikeName(dv))) dr = dv;
+      }
       var time = '';
       if (colOf.time != null) { var tv = at(colOf.time); time = tv.isNum ? excelTime(tv.num) : timeCell({ t: 'inlineStr', v: tv.txt }); }
       if (!time) { for (var ti = 0; ti < r.length; ti++) { if (ti === colOf.date) continue; if (r[ti] && r[ti].isNum && r[ti].num >= 0 && r[ti].num < 1) { time = excelTime(r[ti].num); break; } } }
       var d = '';
-      if (colOf.date != null) { var cd = at(colOf.date); d = toDateStr({ t: cd.isNum ? null : 'inlineStr', v: cd.isNum ? cd.num : cd.txt }); }
+      if (colOf.date != null) {
+        var cd = at(colOf.date);
+        d = toDateStr({ t: cd.isNum ? null : 'inlineStr', v: cd.isNum ? cd.num : cd.txt });
+        if (!time && cd.isNum && cd.num >= 1 && cd.num < 73051) { var fr = cd.num - Math.floor(cd.num); if (fr > 0.0001) time = excelTime(fr); }
+      }
       if (!d) { for (var di = 0; di < r.length; di++) { if (di === colOf.time) continue; var c2 = r[di]; if (!c2) continue; var dd = toDateStr({ t: c2.isNum ? null : 'inlineStr', v: c2.isNum ? c2.num : c2.txt }); if (dd) { d = dd; break; } } }
       cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: dr, sp: '', time: time, date: d });
     });

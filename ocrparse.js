@@ -9,7 +9,12 @@
     return units.slice(0, 2).join(' ');
   }
   function shortOp(s) {
-    var w = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).slice(0, 4).join(' ');
+    var t = String(s || '')
+      .replace(/\((?=[A-Z0-9][A-Z0-9 .\/\-]*\))[^)]*\)/g, ' ')  /* unit codes in brackets: (ULTRA MAJ), (MAJ) */
+      .replace(/\s*\/\s*repair\s*$/i, '')                        /* trailing /Repair */
+      .replace(/[\s\/\-,;:.]+$/, '')                              /* trailing slashes and punctuation */
+      .replace(/\s+/g, ' ').trim();
+    var w = t.split(' ').filter(Boolean).slice(0, 4).join(' ');
     var o = w.indexOf('('); if (o >= 0 && w.indexOf(')', o) < 0 && o > 0) w = w.slice(0, o).trim();
     return w;
   }

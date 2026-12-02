@@ -127,6 +127,8 @@
   function opDisp(e) { var s = String((e && e.op) || ''); if (window.ArTrans && ArTrans.hasAr(s)) { var t = ArTrans.toEn(s); if (t) return t; } return s; }
   function stCounts(list) { var c = { booked: 0, done: 0, cancelled: 0, postponed: 0 }; list.forEach(function (e) { c[stOf(e)]++; }); return c; }
   function stLine(list) { var c = stCounts(list); return ST_KEYS.filter(function (k) { return c[k]; }).map(function (k) { return ST[k].l + ' ' + c[k]; }).join(' · '); }
+  /* النص الأصلي للعملية زي ما اتسجل (سطر أو أكتر) */
+  function opText(e) { return String((e && e.op) || ''); }
   function matches(e, q) { q = q.trim().toLowerCase(); if (!q) return true; return (e.op + ' ' + opText(e) + ' ' + e.dr + ' ' + ST[stOf(e)].l).toLowerCase().indexOf(q) >= 0; }
   function sortE(a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return (a.at || 0) - (b.at || 0); }
   function grpDr(list) { var first = {}; list.forEach(function (e) { var k = e.date + '|' + (e.dr || ''); if (first[k] === undefined) first[k] = e.at || 0; }); return list.slice().sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; var fa = first[a.date + '|' + (a.dr || '')], fb = first[b.date + '|' + (b.dr || '')]; if (fa !== fb) return fa - fb; return (a.at || 0) - (b.at || 0); }); }

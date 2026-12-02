@@ -259,6 +259,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sugc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .sugbtn { border: 1.5px solid #cfe3e2; background: #fff; color: #123c42; border-radius: 999px; padding: 8px 13px; font-family: inherit; font-size: 13.5px; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sugbtn:active { background: #eaf5f4; }
+.opuse { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 7px; border: 1.5px solid #cfe3e2; background: #f3faf9; color: #123c42; border-radius: 12px; padding: 9px 12px; font-family: inherit; font-size: 13.5px; font-weight: 700; text-align: start; }
+.opuse .ar { color: #7b8c8e; font-weight: 700; }
+.opuse .usehint { margin-inline-start: auto; font-size: 11px; font-weight: 700; color: #0d6e63; background: #dff1ee; border-radius: 999px; padding: 3px 8px; }
+.opuse:active { background: #e3f3f1; }
+.labrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.minilink { border: 0; background: none; color: #0d6e63; font-family: inherit; font-size: 12px; font-weight: 700; padding: 2px 0; text-decoration: underline; }
+.namesbox { margin-top: 8px; border: 1.5px solid #e6f0ef; border-radius: 14px; padding: 4px 10px 10px; background: #fbfefe; max-height: 44vh; overflow: auto; }
+.sugbtn .sx { margin-inline-start: 7px; color: #b23a3a; font-weight: 700; }
+.sugbtn.add { border-color: #0d6e63; background: #eaf5f4; }
 .nmh { margin: 16px 4px 6px; font-size: 13px; font-weight: 700; color: #7b8c8e; }
 .nmsub { margin: 10px 4px 4px; font-size: 13px; font-weight: 700; color: #123c42; }
 

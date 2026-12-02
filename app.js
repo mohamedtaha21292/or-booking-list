@@ -304,40 +304,37 @@
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
       h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع'),
       h('button', { class: 'btn red', onclick: clearAll }, svg('trash', 20), 'مسح كل الحالات')));
-    app.appendChild(h('div', { class: 'row2' },
-      h('button', { class: 'btn light', onclick: function () { go('#/names'); } }, svg('copy', 20), 'الأسماء المحفوظة')));
     app.appendChild(authRow());
     app.appendChild(h('div', { class: 'hint' }, 'القائمة مشتركة بين كل الأجهزة · التعديل للمسؤول والمشرف'));
   }
 
-  /* كل الأسماء المحفوظة في مكان واحد: الحذف هنا، والفورم بيفضل بسيط */
-  function namesPage() {
-    app.appendChild(top('الأسماء المحفوظة', 'دوس على الاسم لحذفه', '#/rooms', 'copy'));
+  /* كل الأسماء المحفوظة: قايمة بسيطة تتحط جوه فورم التسجيل نفسه */
+  function namesList(parent, redraw) {
+    parent.innerHTML = '';
     var drs = suggList('dr');
-    app.appendChild(h('div', { class: 'nmh' }, 'الاستشاريين · ' + drs.length));
-    if (!drs.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش أسماء محفوظة لسه'));
+    parent.appendChild(h('div', { class: 'nmh' }, 'الاستشاريين · ' + drs.length));
+    if (!drs.length) parent.appendChild(h('div', { class: 'pkempty' }, 'مفيش أسماء محفوظة لسه'));
     var w = h('div', { class: 'sugc' });
-    drs.forEach(function (it) { w.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dr', it, render); } }, it.n)); });
-    app.appendChild(w);
+    drs.forEach(function (it) { w.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dr', it, redraw); } }, it.n, h('span', { class: 'sx' }, '\u2715'))); });
+    parent.appendChild(w);
     var dps = suggList('dp'), ops = suggList('op');
-    app.appendChild(h('div', { class: 'nmh' }, 'العمليات · ' + (dps.length + ops.length)));
-    if (!dps.length && !ops.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات محفوظة لسه'));
+    parent.appendChild(h('div', { class: 'nmh' }, 'العمليات · ' + (dps.length + ops.length)));
+    if (!dps.length && !ops.length) parent.appendChild(h('div', { class: 'pkempty' }, 'مفيش عمليات محفوظة لسه'));
     var by = {}, order = [];
     dps.forEach(function (it) { var k = drK(it.dr); if (!by[k]) { by[k] = { dr: it.dr, items: [] }; order.push(k); } by[k].items.push(it); });
     order.forEach(function (k) {
       var nm = String(by[k].dr || '').trim();
-      app.appendChild(h('div', { class: 'nmsub' }, /^\s*(?:\u062F\.?|dr\.?|doctor\.?|prof\.?)/i.test(nm) ? nm : '\u062F. ' + nm));
+      parent.appendChild(h('div', { class: 'nmsub' }, /^\s*(?:\u062F\.?|dr\.?|doctor\.?|prof\.?)/i.test(nm) ? nm : '\u062F. ' + nm));
       var box = h('div', { class: 'sugc' });
-      by[k].items.forEach(function (it) { box.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dp', it, render); } }, it.n)); });
-      app.appendChild(box);
+      by[k].items.forEach(function (it) { box.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dp', it, redraw); } }, it.n, h('span', { class: 'sx' }, '\u2715'))); });
+      parent.appendChild(box);
     });
     if (ops.length) {
-      app.appendChild(h('div', { class: 'nmsub' }, 'عمليات عامة'));
+      parent.appendChild(h('div', { class: 'nmsub' }, 'عمليات عامة'));
       var box2 = h('div', { class: 'sugc' });
-      ops.forEach(function (it) { box2.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('op', it, render); } }, it.n)); });
-      app.appendChild(box2);
+      ops.forEach(function (it) { box2.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('op', it, redraw); } }, it.n, h('span', { class: 'sx' }, '\u2715'))); });
+      parent.appendChild(box2);
     }
-    app.appendChild(h('div', { class: 'hint' }, 'أي اسم أو عملية تحفظها بتبان هنا وفي الاقتراحات وقت الكتابة.'));
   }
 
   function backup() {
@@ -915,14 +912,24 @@
       drawSt();
       sh.appendChild(h('h2', null, (entry ? 'تعديل عملية' : 'تسجيل عملية') + ' · ' + room.name));
       /* one clear line under the box: what will actually be saved in English */
-      var opPrev = h('div', { class: 'opprev' });
+      /* الإنجليزي تحت الصندوق: دوس عليه يتحط مكان العربي اللي كتبته */
+      var opPrev = h('button', { type: 'button', class: 'opuse', onclick: function () {
+        var en = opPrev.getAttribute('data-en') || '';
+        if (!en) return;
+        putLine(en); opPrev.style.display = 'none'; drawOps();
+      } });
+      opPrev.style.display = 'none';
       function drawPrev() {
         var line = lineAt(op).t.trim();
         var en = (window.ArTrans && line && ArTrans.hasAr(line)) ? ArTrans.toEn(line) : '';
-        if (!en) { opPrev.textContent = ''; opPrev.style.display = 'none'; return; }
+        if (!en) { opPrev.textContent = ''; opPrev.setAttribute('data-en', ''); opPrev.style.display = 'none'; return; }
         if (window.OrOcr) en = window.OrOcr.shortOp(en);
         opPrev.style.display = '';
-        opPrev.textContent = '\u2190 ' + en;
+        opPrev.setAttribute('data-en', en);
+        opPrev.innerHTML = '';
+        opPrev.appendChild(h('span', { class: 'ar' }, '\u2190'));
+        opPrev.appendChild(h('span', null, en));
+        opPrev.appendChild(h('span', { class: 'usehint' }, 'دوس لتحويلها'));
       }
       ['input', 'keyup', 'click', 'focus'].forEach(function (ev) { op.addEventListener(ev, drawPrev); });
       /* every word of the typed name is in the saved name (احمد فؤاد -> Ahmed Fouad AHMED) */
@@ -980,6 +987,16 @@
           list.push(n);
         });
         chips(drPanel, list, function (n) { dr.value = String(n).slice(0, 60); drawOps(); op.focus(); });
+        var clean = raw.replace(/\s+/g, ' ');
+        var saved = suggList('dr').some(function (it) { return drK(it.n) === drK(clean); });
+        if (!saved && clean.length >= 3) {
+          drPanel.appendChild(h('button', { type: 'button', class: 'sugbtn add', onclick: function () {
+            if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dr', n: clean }]);
+            toast('اتحفظ في الاستشاريين');
+            drPanel.style.display = 'none';
+          } }, '\uFF0B احفظ «' + clean + '» كاستشاري'));
+        }
+        drPanel.style.display = drPanel.childNodes.length ? '' : 'none';
       }
       function drawOps() {
         var cur = lineAt(op).t.trim();
@@ -1008,7 +1025,15 @@
         drPanel.style.display = 'none'; opPanel.style.display = 'none';
       }
       document.addEventListener('click', outsideTap, true);
-      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr, drPanel));
+      var namesBox = h('div', { class: 'namesbox' }); namesBox.style.display = 'none';
+      function drawNames() { namesList(namesBox, drawNames); }
+      var namesToggle = h('button', { type: 'button', class: 'minilink', onclick: function () {
+        var open = namesBox.style.display === 'none';
+        if (open) drawNames();
+        namesBox.style.display = open ? '' : 'none';
+        namesToggle.textContent = open ? 'إخفاء الأسماء المحفوظة' : 'الأسماء المحفوظة';
+      } }, 'الأسماء المحفوظة');
+      sh.appendChild(h('div', null, h('div', { class: 'labrow' }, h('label', null, 'الاستشاري'), namesToggle), dr, drPanel, namesBox));
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opPrev, opPanel));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
@@ -1533,7 +1558,6 @@
     if (hsh === '#/pending') return pendingPage();
     if (hsh === '#/upcoming') return upcomingPage();
     if (hsh === '#/rooms') return rooms();
-    if (hsh === '#/names') return namesPage();
     welcome();
   }
   function authRow() {

@@ -481,6 +481,8 @@
       .filter(function (w) { return w.length > 1; });
   }
   function latSkel(s) { return latToks(s).slice().sort().join(' '); }
+  /* a consultant name reduced to one form for comparing: no د. prefix, single spaces, lower case */
+  function drK(s) { return String(s || '').replace(/^\u062F\.?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   function hasAr(s) { return /[\u0600-\u06FF]/.test(String(s || '')); }
   function tokMatch(a, b) {
     if (!a || !b) return false;
@@ -489,7 +491,11 @@
   /* Common first names: enough to tell "MEGREYA AHMED" (family first) from "DONYA MAHMOUD". */
   var FIRST_SK = {};
   ('mohamed mohammed mahmoud ahmed ahmad mostafa mustafa ali hassan hussein ibrahim youssef yusuf omar amr khaled tarek tarik hany sherif wael walid sameh ashraf ayman gamal magdy samir nabil adel emad rafat salah saad fady nader ramy rami tamer hossam husam islam marwan karim kareem hazem shadi aly abdallah abdullah mohsen reda safwat shawky sobhy talaat yasser zakaria fouad fares moataz mokhtar nour hala donya dina mona sara sarah rania dalia heba aya marwa nada salma yasmin yasmine fatma faten amani enas manal doaa asmaa shimaa eman nesma reham ghada hoda sahar sanaa abeer amal wafaa hana hanaa hanan mai mariam maryam naglaa nabila soha somaya sabreen walaa wessam basma menna alaa esraa rana shahd shorouk tasneem yara yomna diana demiana kamal gaber').split(' ').forEach(function (n) { FIRST_SK[latSkel(n)] = 1; });
-  function isFirstName(w) { var k = latSkel(w); return !!k && !!FIRST_SK[k]; }
+  function isFirstName(w) {
+    var s = String(w || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (/^abd/.test(s)) return true;   /* Abdullah, Abdulhadi, Abdelrahman */
+    var k = latSkel(w); return !!k && !!FIRST_SK[k];
+  }
   /* The hospital sheet writes the family name first ("MEGREYA AHMED"); we keep doctor names
      first name first ("Ahmed Megreya"). Arabic names are already in that order, and a name that
      already starts with a first name is left alone. */
@@ -918,7 +924,6 @@
         opPrev.textContent = '\u2190 ' + en;
       }
       ['input', 'keyup', 'click', 'focus'].forEach(function (ev) { op.addEventListener(ev, drawPrev); });
-      function drK(s) { return String(s || '').replace(/^\u062F\.?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
       /* every word of the typed name is in the saved name (احمد فؤاد -> Ahmed Fouad AHMED) */
       function nameMatch(a, b) {
         var ta = latToks(a), tb = latToks(b);

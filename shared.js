@@ -126,6 +126,13 @@
   function hash(s) { var x = 5381, i; for (i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) >>> 0; return x.toString(36); }
   /* Save typed names so they can be picked from a list later.
      Items: [{k:'dr', n:'name'}] a consultant, [{k:'dp', n:'procedure', dr:'name'}] a procedure that consultant does. */
+  /* One key per saved name: the same doctor or the same procedure never lands twice, whatever the
+     case, the spacing or a leading د. / Dr. */
+  function suggNorm(s) {
+    return String(s || '').replace(/^\s*(?:د\.?|dr\.?(?=\s|$)|doctor\.?(?=\s|$))\s*/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function suggKey(k, n, dr) { return k + '|' + (dr ? suggNorm(dr) + '|' : '') + suggNorm(n); }
+  function suggBad(n) { return !/[\u0600-\u06FFA-Za-z]/.test(String(n || '')) || /\(\s*[MW]\s*,\s*\d{1,3}\s*\)/i.test(String(n || '')); }
   function saveSugg(items) {
     if (!db || !items || !items.length) return;
     var done = {}, now = Date.now();
@@ -134,12 +141,12 @@
       var k = it.k === 'dr' ? 'dr' : (it.k === 'dp' ? 'dp' : 'op');
       var n = String(it.n || '').replace(/\s+/g, ' ').trim();
       if (!n) return;
-      /* never save a consultant suggestion that is a number, a time or a patient name with age/sex */
-      if (k === 'dr' && (!/[\u0600-\u06FFA-Za-z]/.test(n) || /\(\s*[MW]\s*,\s*\d{1,3}\s*\)/i.test(n))) return;
+      /* never save a number, a time or a patient name with age/sex */
+      if (suggBad(n)) return;
       n = n.slice(0, 160);
       var dv = k === 'dp' ? String(it.dr || '').replace(/\s+/g, ' ').trim().slice(0, 160) : '';
-      if (k === 'dp' && !dv) return;
-      var id = k + '_' + hash((dv ? dv.toLowerCase() + '|' : '') + n.toLowerCase());
+      if (k === 'dp' && (!dv || suggBad(dv))) return;
+      var id = k + '_' + hash(suggKey(k, n, dv));
       if (done[id]) return; done[id] = 1;
       var doc = { k: k, n: n, at: now };
       if (dv) doc.dr = dv;

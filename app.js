@@ -586,8 +586,24 @@
       state.entries.push({ id: uid(), room: r.id, op: c.op.slice(0, 600), dr: full(c).slice(0, 60), date: c.date, time: c.time || '', status: 'booked', sent: false, why: '', cs: batch, at: base + added });
       added++;
     });
-    var sg = [];
-    cases.forEach(function (c) { if (!roomForName(c.room)) return; if (c.dr) sg.push({ k: 'dr', n: String(c.dr).trim() }); });
+    /* every consultant in the file, and each consultant's own procedures, go into the saved lists
+       so they can be picked next time. saveSugg keeps one entry per name, so re-uploading the same
+       sheet or a sheet that repeats a procedure adds nothing. */
+    var sg = [], sgSeen = {};
+    var sgAdd = function (k, n, dr) {
+      n = String(n || '').replace(/\s+/g, ' ').trim(); if (!n || !hasLetters(n)) return;
+      var key = k + '|' + String(dr || '').toLowerCase() + '|' + n.toLowerCase();
+      if (sgSeen[key]) return; sgSeen[key] = 1;
+      sg.push(dr ? { k: k, n: n, dr: dr } : { k: k, n: n });
+    };
+    cases.forEach(function (c) {
+      if (!roomForName(c.room)) return;
+      var d = String(c.dr || '').trim();
+      if (!d) return;
+      sgAdd('dr', d);
+      var sop = window.OrOcr.shortOp(c.op);
+      if (sop && hasLetters(sop)) sgAdd('dp', sop, d);
+    });
     if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
     if (added || skipped) { activeBatch = batch; save(); if (window.ORCloud && ORCloud.setActiveBatch) ORCloud.setActiveBatch(batch); }
     render();
@@ -767,10 +783,18 @@
   }
 
   /* ---- saved names: a box with an arrow; pick one from the list, or type a new name ---- */
+  function suggKeyOf(kind, it) {
+    var nm = function (s) { return String(s || '').replace(/^\s*(?:د\.?|dr\.?(?=\s|$)|doctor\.?(?=\s|$))\s*/i, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+    return kind === 'dp' ? (nm(it.dr) + '|' + nm(it.n)) : nm(it.n);
+  }
+  /* Newest first, and one row per name: the same doctor or procedure saved twice (by an import,
+     in a different case or with a د. prefix) shows once. */
   function suggList(kind) {
     var src = (state.sugg && state.sugg[kind]) || [], out = src.slice();
     out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-    return out;
+    var seen = {}, uniq = [];
+    out.forEach(function (it) { var k = suggKeyOf(kind, it); if (seen[k]) return; seen[k] = 1; uniq.push(it); });
+    return uniq;
   }
   function dropSugg(kind, item, after) {
     if (window.ORCloud && ORCloud.delSugg && item.id) ORCloud.delSugg(item.id);

@@ -999,6 +999,7 @@
       sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opPrev, opPanel));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
+      sh.appendChild(h('div', null, h('label', null, 'الحالة'), stRow));
       sh.appendChild(whyBox);
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }

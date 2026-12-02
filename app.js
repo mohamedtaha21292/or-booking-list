@@ -499,7 +499,7 @@
     if (colOf.room == null) { var rm = pick(function (p) { return p.rooms; }, []); if (rm >= 0) colOf.room = rm; }
     if (colOf.op == null) return [];
     /* 3) read the rows */
-    var cases = [], roomName = '', lastDate = '';
+    var cases = [], roomName = '';
     body.forEach(function (r) {
       function at(ci) { return ci == null || !r[ci] ? { txt: '', num: null, isNum: false } : r[ci]; }
       var first = '', firstI = -1;
@@ -517,9 +517,13 @@
       var d = '';
       if (colOf.date != null) { var cd = at(colOf.date); d = toDateStr({ t: cd.isNum ? null : 'inlineStr', v: cd.isNum ? cd.num : cd.txt }); }
       if (!d) { for (var di = 0; di < r.length; di++) { if (di === colOf.time) continue; var c2 = r[di]; if (!c2) continue; var dd = toDateStr({ t: c2.isNum ? null : 'inlineStr', v: c2.isNum ? c2.num : c2.txt }); if (dd) { d = dd; break; } } }
-      if (!d) d = lastDate; if (d) lastDate = d;
       cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: dr, sp: '', time: time, date: d });
     });
+    /* one-day sheet (a merged date cell repeats down the column): fill the blanks from it.
+       A sheet with several dates leaves the blank rows empty so the preview asks for their date. */
+    var dset = {}; cases.forEach(function (c) { if (c.date) dset[c.date] = 1; });
+    var dkeys = Object.keys(dset);
+    if (dkeys.length === 1) cases.forEach(function (c) { if (!c.date) c.date = dkeys[0]; });
     return cases;
   }
   function parseOrSheet(rows, ss) { return parseAnySheet(rows, ss); }

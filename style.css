@@ -266,6 +266,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pk-ico { color: #0f5a63; font-size: 15px; }
 
 /* live English preview under the operations box, and the per-consultant procedure buttons */
-.optools { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.optools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .opprev { font-size: 13px; font-weight: 700; color: #2a6f97; direction: ltr; text-align: left; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.optools .pkbtns { position: static; transform: none; inset-inline-end: auto; flex: 0 0 auto; }
+
+
+/* labelled action pills under the operations and consultant fields */
+.pills { display: flex; gap: 8px; flex: 0 0 auto; }
+.pill { min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
+.pill-list { background: #e3eef7; color: #1d5b86; }
+.pill-list:active { background: #d3e4f3; }
+.pill-save { background: #dff0e4; color: #177a43; }
+.pill-save:active { background: #cde9d6; }

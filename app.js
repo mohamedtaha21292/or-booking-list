@@ -688,7 +688,6 @@
         opPrev.textContent = '\u2190 ' + en;
       }
       ['input', 'keyup', 'click', 'focus'].forEach(function (ev) { op.addEventListener(ev, drawPrev); });
-      /* the procedures this consultant does, kept per doctor */
       function drK(s) { return String(s || '').replace(/^\u062F\.?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
       function dpFor(name) { var k = drK(name); if (!k) return []; return ((state.sugg && state.sugg.dp) || []).filter(function (x) { return drK(x.dr) === k; }); }
       function putLine(n) {
@@ -698,46 +697,61 @@
         try { op.setSelectionRange(p, p); } catch (err) {}
         op.focus(); drawPrev();
       }
+      function pill(cls, label, fn) {
+        return h('button', { type: 'button', class: 'pill ' + cls, onclick: function (ev) { ev.preventDefault(); ev.stopPropagation(); fn(); } }, label);
+      }
+      function toolsRow(left, onList, onSave) {
+        return h('div', { class: 'optools' }, left || h('div', { class: 'opprev' }),
+          h('div', { class: 'pills' }, pill('pill-list', '\u25BE قائمة', onList), pill('pill-save', '\uFF0B حفظ', onSave)));
+      }
       var dpPanel = h('div', { class: 'pklist' });
       dpPanel.style.display = 'none';
       dpPanel.build = function () {
         var name = dr.value.trim();
         dpPanel.innerHTML = '';
-        if (!name) { dpPanel.appendChild(h('div', { class: 'pkempty' }, 'اكتب اسم الاستشاري الأول')); return; }
-        var list = dpFor(name);
-        if (!list.length) { dpPanel.appendChild(h('div', { class: 'pkempty' }, 'مفيش عمليات محفوظة للاستشاري ده — اكتب العملية واضغط ＋')); return; }
-        list.forEach(function (it) {
-          var row = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { dpPanel.style.display = 'none'; putLine(it.n); } }, it.n));
-          if (canEdit()) row.appendChild(h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف العملية', onclick: function (ev) { ev.stopPropagation(); delSugg('dp', it, function () { dpPanel.build(); }); } }, '\u2715'));
-          dpPanel.appendChild(row);
+        function row(item, kind, del) {
+          var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { dpPanel.style.display = 'none'; putLine(item.n); } }, item.n));
+          if (del && canEdit()) r.appendChild(h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف العملية', onclick: function (ev) { ev.stopPropagation(); delSugg(kind, item, function () { dpPanel.build(); }); } }, '\u2715'));
+          return r;
+        }
+        if (name) { dpFor(name).forEach(function (it) { dpPanel.appendChild(row(it, 'dp', true)); }); return; }
+        var gen = suggList('op');
+        if (gen.length) {
+          dpPanel.appendChild(h('div', { class: 'pksec' }, 'عمليات عامة'));
+          gen.forEach(function (it) { dpPanel.appendChild(row(it, 'op', true)); });
+        }
+        var byDr = {};
+        ((state.sugg && state.sugg.dp) || []).forEach(function (it) { (byDr[it.dr] = byDr[it.dr] || []).push(it); });
+        Object.keys(byDr).forEach(function (d) {
+          dpPanel.appendChild(h('div', { class: 'pksec' }, d));
+          byDr[d].forEach(function (it) { dpPanel.appendChild(row(it, 'dp', false)); });
         });
       };
+      function openDp() {
+        dpPanel.build();
+        if (!dpPanel.querySelector('.pkrow')) { toast('مفيش عمليات محفوظة لسه — اكتب العملية وبعدها اضغط حفظ'); return; }
+        dpPanel.style.display = dpPanel.style.display === 'none' ? '' : 'none';
+      }
       function saveDp() {
-        var name = dr.value.trim();
-        if (!name) { toast('اكتب اسم الاستشاري الأول'); return; }
         var line = lineAt(op).t.trim();
         if (!line) { toast('اكتب اسم العملية الأول'); return; }
         var en = (window.ArTrans && ArTrans.hasAr(line)) ? ArTrans.toEn(line) : line;
         if (window.OrOcr) en = window.OrOcr.shortOp(en);
-        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dp', n: en, dr: name }]);
-        toast('اتحفظت عملية الاستشاري');
+        var name = dr.value.trim();
+        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([name ? { k: 'dp', n: en, dr: name } : { k: 'op', n: en }]);
+        toast(name ? 'اتحفظت عملية الاستشاري' : 'اتحفظت في العمليات العامة');
         setTimeout(function () { dpPanel.build(); }, 600);
       }
-      var opTools = h('div', { class: 'optools' }, opPrev, h('div', { class: 'pkbtns' },
-        h('button', { type: 'button', class: 'pkmini', 'aria-label': 'احفظ العملية للاستشاري', onclick: function (ev) { ev.preventDefault(); saveDp(); } }, '\uFF0B'),
-        h('button', { type: 'button', class: 'pkmini', 'aria-label': 'عمليات الاستشاري', onclick: function (ev) { ev.preventDefault(); togglePick(dpPanel); } }, '\u25BE')));
+      var opTools = toolsRow(opPrev, openDp, saveDp);
       var drsug = pickList('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); dpPanel.build(); if (dpFor(dr.value).length) dpPanel.style.display = ''; });
       function saveDr() {
         var n = dr.value.trim();
-        if (!n) { toast('اكتب اسم الاستشاري الأول'); return; }
+        if (!n) { toast('اكتب اسم الاستشاري في الخانة الأول'); return; }
         if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dr', n: n }]);
         toast('اتحفظ اسم الاستشاري');
         setTimeout(function () { drsug.build(); }, 500);
       }
-      var drBox = h('div', { class: 'pkwrap' }, dr, h('div', { class: 'pkbtns' },
-        h('button', { type: 'button', class: 'pkmini', 'aria-label': 'احفظ الاسم', onclick: function (ev) { ev.preventDefault(); saveDr(); } }, '\uFF0B'),
-        h('button', { type: 'button', class: 'pkmini', 'aria-label': 'الأسماء المحفوظة', onclick: function (ev) { ev.preventDefault(); togglePick(drsug); } }, '\u25BE')));
-      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opTools, dpPanel));
+      var drBox = h('div', null, dr, toolsRow(null, function () { togglePick(drsug); }, saveDr));
       sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), drBox, drsug));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));

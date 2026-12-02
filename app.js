@@ -370,6 +370,37 @@
       setTimeout(function () { inp.focus(); }, 80);
     });
   }
+  /* تعديل اسم استشاري: بيتبدل في عملياته وفي الحالات المسجلة */
+  function renameDr(oldName) {
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, 'تعديل اسم الاستشاري'));
+      var inp = h('input', { value: oldName, maxlength: 60 });
+      sh.appendChild(inp);
+      sh.appendChild(h('p', { class: 'hint' }, 'الاسم الجديد هيتبدل في عملياته وفي الحالات المسجلة كمان. العربي بيتحول إنجليزي لوحده.'));
+      sh.appendChild(h('button', { class: 'btn', onclick: function () {
+        var v = inp.value.replace(/\s+/g, ' ').trim();
+        if (v.length < 3) { toast('اكتب الاسم'); return; }
+        if (v === oldName) { close(); return; }
+        if (window.ArTrans && ArTrans.hasAr(v)) { var en = ArTrans.toEn(v); if (en) v = en; }
+        v = flipDr(v);
+        var oldHit = drSaved(oldName);
+        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dr', n: v }]);
+        dpOf(oldName).forEach(function (it) {
+          if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dp', n: it.n, dr: v }]);
+          dropSugg('dp', it, null);
+        });
+        var hit = oldHit ? suggList('dr').filter(function (x) { return x.n === oldHit; })[0] : null;
+        if (hit) dropSugg('dr', hit, null);
+        var k = drK(oldName), sk = latSkel(oldName);
+        state.entries.forEach(function (e) {
+          if (drK(e.dr) === k || (!!sk && latSkel(e.dr) === sk)) { e.dr = v; e.sent = false; }
+        });
+        save(); close(); render(); toast('اتعدل الاسم');
+      } }, svg('check', 22), 'حفظ الاسم'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'إلغاء'));
+      setTimeout(function () { inp.focus(); inp.select(); }, 80);
+    });
+  }
   function drSheet(name) {
     sheet(function (sh, close) {
       sh.appendChild(h('h2', null, name));
@@ -397,6 +428,7 @@
         if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dp', n: v, dr: name }]);
         inp.value = ''; toast('اتحفظت'); setTimeout(draw, 500);
       } }, svg('plus', 22), 'إضافة العملية'));
+      sh.appendChild(h('button', { class: 'btn light', onclick: function () { renameDr(name); } }, svg('edit', 20), 'تعديل الاسم'));
       sh.appendChild(h('button', { class: 'btn light', onclick: function () { close(); render(); } }, 'رجوع'));
       sh.appendChild(h('button', { class: 'btn red', onclick: function () {
         confirmBox('حذف «' + name + '» وكل عملياته؟', 'نعم، احذف', function () {

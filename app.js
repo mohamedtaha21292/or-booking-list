@@ -1187,7 +1187,7 @@
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r);
     ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
-  function drName(e) { return (e.dr || '').replace(/^د\.?\s*/, '').trim(); }
+  function drName(e) { return (e.dr || '').replace(/^\s*(?:د\.?|dr\.?\b|doctor\b)\s*/i, '').trim(); }
   function byDoctor(list) {
     var map = {}, order = [];
     list.forEach(function (e) { var k = drName(e); if (!map[k]) { map[k] = { name: k, list: [] }; order.push(map[k]); } map[k].list.push(e); });

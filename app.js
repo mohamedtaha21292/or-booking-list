@@ -840,6 +840,35 @@
       }
       ['input', 'keyup', 'click', 'focus'].forEach(function (ev) { op.addEventListener(ev, drawPrev); });
       function drK(s) { return String(s || '').replace(/^\u062F\.?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+      /* An Arabic name typed here is matched to the saved English spelling by its consonant
+         skeleton: احمد مجريا -> ahmd mjrya -> hmd mgry, and Megreya Ahmed -> mgry hmd. */
+      var AR2L = { 'ا': 'a', 'أ': 'a', 'إ': 'a', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'g', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'k', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ة': 'a', 'ء': '', 'ئ': 'y', 'ؤ': 'w' };
+      function latToks(s) {
+        s = String(s || '').toLowerCase();
+        var out = '';
+        for (var i = 0; i < s.length; i++) { var ch = s.charAt(i); out += (AR2L[ch] !== undefined ? AR2L[ch] : ch); }
+        return out.replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean)
+          .map(function (w) { return w.replace(/[aeiouwy]/g, '').replace(/(.)\1+/g, '$1'); })
+          .filter(function (w) { return w.length > 1; });
+      }
+      function latSkel(s) { return latToks(s).slice().sort().join(' '); }
+      function hasAr(s) { return /[\u0600-\u06FF]/.test(String(s || '')); }
+      /* every word of the typed name is in the saved name (احمد فؤاد -> Ahmed Fouad AHMED) */
+      function nameMatch(a, b) {
+        var ta = latToks(a), tb = latToks(b);
+        if (ta.length < 2 || !tb.length) return false;
+        return ta.every(function (t) {
+          return tb.some(function (u) { return u === t || (Math.min(t.length, u.length) >= 2 && Math.abs(t.length - u.length) <= 1 && (u.indexOf(t) === 0 || t.indexOf(u) === 0)); });
+        });
+      }
+      /* the saved name that an Arabic name points at: the English spelling when there is one */
+      function drMatchSaved(v) {
+        var hits = suggList('dr').filter(function (it) { return nameMatch(v, it.n); });
+        if (!hits.length) return '';
+        var latin = hits.filter(function (it) { return !hasAr(it.n); });
+        var pick = latin.length ? latin : hits;
+        return pick.length === 1 ? String(pick[0].n) : '';
+      }
       function dpFor(name) { var k = drK(name); if (!k) return []; return ((state.sugg && state.sugg.dp) || []).filter(function (x) { return drK(x.dr) === k; }); }
       function putLine(n) {
         var c = lineAt(op), before = op.value.slice(0, c.s), after = op.value.slice(c.e);
@@ -856,7 +885,14 @@
       drPanel.style.display = 'none';
       function buildDr() {
         var q = String(dr.value || '').trim().toLowerCase();
-        var list = suggList('dr').filter(function (it) { return !q || String(it.n || '').toLowerCase().indexOf(q) >= 0 || drK(it.n).indexOf(drK(dr.value)) >= 0; });
+        var raw = String(dr.value || '').trim();
+        var sk = hasAr(raw) ? latSkel(raw) : '';
+        var list = suggList('dr').filter(function (it) {
+          if (!q) return true;
+          if (String(it.n || '').toLowerCase().indexOf(q) >= 0) return true;
+          if (drK(it.n).indexOf(drK(raw)) >= 0) return true;
+          return hasAr(raw) && nameMatch(raw, it.n);
+        });
         drPanel.innerHTML = '';
         if (!list.length) { drPanel.appendChild(h('div', { class: 'pkempty' }, q ? 'مفيش اسم مطابق — الاسم الجديد هيتحفظ مع الحالة' : 'مفيش أسماء محفوظة لسه — أول ما تحفظ حالة هيتحفظ الاسم')); return; }
         list.forEach(function (it) {
@@ -889,6 +925,12 @@
       }
       function openDr() { buildDr(); drPanel.style.display = ''; }
       function openOps() { drawOps(true); }
+      dr.addEventListener('blur', function () {
+        var raw = dr.value.trim();
+        if (!hasAr(raw)) return;
+        var hit = drMatchSaved(raw);
+        if (hit) { dr.value = hit.slice(0, 60); drawOps(false); }
+      });
       dr.addEventListener('focus', openDr);
       dr.addEventListener('input', openDr);
       dr.addEventListener('click', openDr);   /* a second tap on an already focused field opens it again */
@@ -910,6 +952,7 @@
         if (!op.value.trim()) { toast('اكتب اسم العملية'); return; }
         if (!dt.value) { toast('حدد التاريخ'); return; }
         tmb.blur(); if (tmb.classList.contains('bad')) { toast('الوقت مش مظبوط'); return; }
+        if (hasAr(dr.value)) { var hit = drMatchSaved(dr.value.trim()); if (hit) dr.value = hit.slice(0, 60); }
         var lines = op.value.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
         if (window.ArTrans) lines = lines.map(function (l) { var e = ArTrans.hasAr(l) ? ArTrans.toEn(l) : ''; return e || l; });
         if (window.OrOcr) lines = lines.map(function (l) { return window.OrOcr.shortOp(l); });

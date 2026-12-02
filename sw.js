@@ -1,4 +1,4 @@
-const CACHE = 'or-booking-v97';
+const CACHE = 'or-booking-v98';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './style.css', './app.js', './ocrparse.js', './shared.js', './artrans.js', './firebase/firebase-app-compat.js', './firebase/firebase-auth-compat.js', './firebase/firebase-firestore-compat.js'])).catch(() => {}).then(() => self.skipWaiting()));
 });

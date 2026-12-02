@@ -254,6 +254,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pkname:active { background: #eef7f6; }
 .pkdel { flex: none; width: 46px; height: 46px; background: none; border: 0; color: #c0392b; font-size: 15px; }
 .pkempty { padding: 13px 12px; color: #6b7c7e; font-size: 13px; }
+.sugp { max-height: 33vh; }
 
 /* Procedure picker: search box, sections, and the two small icons in the consultant field */
 .pksearch { width: 100%; border: 0; border-bottom: 1.5px solid #e6f0ef; border-radius: 0; padding: 12px; font-family: inherit; font-size: 15px; font-weight: 700; color: #123c42; background: #fff; }

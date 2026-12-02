@@ -806,28 +806,8 @@
   function delSugg(kind, item, after) {
     confirmBox('حذف «' + item.n + '» من الأسماء المحفوظة؟', 'نعم، احذف', function () { dropSugg(kind, item, after); });
   }
-  function pickList(kind, onPick) {
-    var panel = h('div', { class: 'pklist' });
-    panel.style.display = 'none';
-    panel.build = function () {
-      var list = suggList(kind);
-      panel.innerHTML = '';
-      if (!list.length) { panel.appendChild(h('div', { class: 'pkempty' }, 'مفيش أسماء محفوظة لسه — أول ما تحفظ اسم هيتحفظ هنا')); return; }
-      list.forEach(function (it) {
-        var row = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { panel.style.display = 'none'; onPick(it.n); } }, it.n));
-        if (canEdit()) row.appendChild(h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف الاسم', onclick: function (ev) { ev.stopPropagation(); delSugg(kind, it, function () { panel.build(); }); } }, '\u2715'));
-        panel.appendChild(row);
-      });
-    };
-    panel.build();
-    return panel;
-  }
-  function togglePick(panel) {
-    var open = panel.style.display !== 'none';
-    if (open) { panel.style.display = 'none'; return; }
-    if (panel.reset) panel.reset();
-    panel.build(); panel.style.display = '';
-  }
+
+
   function lineAt(ta) {
     var v = ta.value, pos = ta.selectionStart == null ? v.length : ta.selectionStart;
     var s = v.lastIndexOf('\n', pos - 1) + 1, e = v.indexOf('\n', pos);
@@ -868,63 +848,57 @@
         try { op.setSelectionRange(p, p); } catch (err) {}
         op.focus(); drawPrev();
       }
-      function pill(cls, label, fn) {
-        return h('button', { type: 'button', class: 'pill ' + cls, onclick: function (ev) { ev.preventDefault(); ev.stopPropagation(); fn(); } }, label);
+      function delBtn(kind, item, rebuild) {
+        return h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف', onclick: function (ev) { ev.preventDefault(); ev.stopPropagation(); delSugg(kind, item, rebuild); } }, '\u2715');
       }
-      function toolsRow(left, onList, onSave) {
-        return h('div', { class: 'optools' }, left || h('div', { class: 'opprev' }),
-          h('div', { class: 'pills' }, pill('pill-list', '\u25BE قائمة', onList), pill('pill-save', '\uFF0B حفظ', onSave)));
-      }
-      var dpPanel = h('div', { class: 'pklist' });
-      dpPanel.style.display = 'none';
-      dpPanel.build = function () {
-        var name = dr.value.trim();
-        dpPanel.innerHTML = '';
-        function row(item, kind, del) {
-          var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { dpPanel.style.display = 'none'; putLine(item.n); } }, item.n));
-          if (del && canEdit()) r.appendChild(h('button', { type: 'button', class: 'pkdel', 'aria-label': 'حذف العملية', onclick: function (ev) { ev.stopPropagation(); delSugg(kind, item, function () { dpPanel.build(); }); } }, '\u2715'));
-          return r;
-        }
-        if (name) { dpFor(name).forEach(function (it) { dpPanel.appendChild(row(it, 'dp', true)); }); return; }
-        var gen = suggList('op');
-        if (gen.length) {
-          dpPanel.appendChild(h('div', { class: 'pksec' }, 'عمليات عامة'));
-          gen.forEach(function (it) { dpPanel.appendChild(row(it, 'op', true)); });
-        }
-        var byDr = {};
-        ((state.sugg && state.sugg.dp) || []).forEach(function (it) { (byDr[it.dr] = byDr[it.dr] || []).push(it); });
-        Object.keys(byDr).forEach(function (d) {
-          dpPanel.appendChild(h('div', { class: 'pksec' }, d));
-          byDr[d].forEach(function (it) { dpPanel.appendChild(row(it, 'dp', false)); });
+      /* 1) الاستشاري: التاب على الخانة بيفتح الأسماء المحفوظة، والكتابة بتفلترها */
+      var drPanel = h('div', { class: 'pklist sugp' });
+      drPanel.style.display = 'none';
+      function buildDr() {
+        var q = String(dr.value || '').trim().toLowerCase();
+        var list = suggList('dr').filter(function (it) { return !q || String(it.n || '').toLowerCase().indexOf(q) >= 0 || drK(it.n).indexOf(drK(dr.value)) >= 0; });
+        drPanel.innerHTML = '';
+        if (!list.length) { drPanel.appendChild(h('div', { class: 'pkempty' }, q ? 'مفيش اسم مطابق — الاسم الجديد هيتحفظ مع الحالة' : 'مفيش أسماء محفوظة لسه — أول ما تحفظ حالة هيتحفظ الاسم')); return; }
+        list.forEach(function (it) {
+          var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { dr.value = String(it.n).slice(0, 60); drPanel.style.display = 'none'; drawOps(true); } }, it.n));
+          if (canEdit()) r.appendChild(delBtn('dr', it, buildDr));
+          drPanel.appendChild(r);
         });
-      };
-      function openDp() {
-        dpPanel.build();
-        if (!dpPanel.querySelector('.pkrow')) { toast('مفيش عمليات محفوظة لسه — اكتب العملية وبعدها اضغط حفظ'); return; }
-        dpPanel.style.display = dpPanel.style.display === 'none' ? '' : 'none';
       }
-      function saveDp() {
-        var line = lineAt(op).t.trim();
-        if (!line) { toast('اكتب اسم العملية الأول'); return; }
-        var en = (window.ArTrans && ArTrans.hasAr(line)) ? ArTrans.toEn(line) : line;
-        if (window.OrOcr) en = window.OrOcr.shortOp(en);
-        var name = dr.value.trim();
-        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([name ? { k: 'dp', n: en, dr: name } : { k: 'op', n: en }]);
-        toast(name ? 'اتحفظت عملية الاستشاري' : 'اتحفظت في العمليات العامة');
-        setTimeout(function () { dpPanel.build(); }, 600);
+      /* 2) العمليات: التاب على الصندوق بيفتح عمليات الاستشاري (أو العامة لو مفيش استشاري) */
+      var opPanel = h('div', { class: 'pklist sugp' });
+      opPanel.style.display = 'none';
+      function drawOps(open) {
+        var name = dr.value.trim(), cur = lineAt(op).t.trim().toLowerCase();
+        if (/[\u0600-\u06FF]/.test(cur)) cur = ''; /* Arabic being typed: keep the English list visible */
+        var own = name ? dpFor(name) : [];
+        var all = own.length ? own : suggList('op');
+        var items = cur ? all.filter(function (it) { return String(it.n || '').toLowerCase().indexOf(cur) >= 0; }) : all;
+        if (!items.length) items = all;
+        opPanel.innerHTML = '';
+        if (!items.length) {
+          opPanel.appendChild(h('div', { class: 'pkempty' }, name ? 'مفيش عمليات محفوظة للاستشاري ده — اكتب العملية وهتتحفظ مع الحالة' : 'مفيش عمليات محفوظة لسه — اكتب العملية وهتتحفظ مع الحالة'));
+        } else {
+          items.forEach(function (it) {
+            var r = h('div', { class: 'pkrow' }, h('button', { type: 'button', class: 'pkname', onclick: function () { putLine(it.n); drawOps(false); } }, it.n));
+            if (canEdit()) r.appendChild(delBtn(own.length ? 'dp' : 'op', it, function () { drawOps(false); }));
+            opPanel.appendChild(r);
+          });
+        }
+        if (open) opPanel.style.display = '';
       }
-      var opTools = toolsRow(opPrev, openDp, saveDp);
-      var drsug = pickList('dr', function (n) { dr.value = n.slice(0, 60); dr.focus(); dpPanel.build(); if (dpFor(dr.value).length) dpPanel.style.display = ''; });
-      function saveDr() {
-        var n = dr.value.trim();
-        if (!n) { toast('اكتب اسم الاستشاري في الخانة الأول'); return; }
-        if (window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg([{ k: 'dr', n: n }]);
-        toast('اتحفظ اسم الاستشاري');
-        setTimeout(function () { drsug.build(); }, 500);
+      dr.addEventListener('focus', function () { buildDr(); drPanel.style.display = ''; });
+      dr.addEventListener('input', function () { buildDr(); drPanel.style.display = ''; });
+      op.addEventListener('focus', function () { drawOps(true); });
+      op.addEventListener('input', function () { drawOps(true); });
+      function outsideTap(ev) {
+        if (!document.body.contains(sh)) { document.removeEventListener('click', outsideTap, true); return; }
+        if (drPanel.contains(ev.target) || ev.target === dr || opPanel.contains(ev.target) || ev.target === op) return;
+        drPanel.style.display = 'none'; opPanel.style.display = 'none';
       }
-      var drBox = h('div', null, dr, toolsRow(null, function () { togglePick(drsug); }, saveDr));
-      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opTools, dpPanel));
-      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), drBox, drsug));
+      document.addEventListener('click', outsideTap, true);
+      sh.appendChild(h('div', null, h('label', null, 'الاستشاري'), dr, drPanel));
+      sh.appendChild(h('div', null, h('label', null, entry ? 'اسم العملية' : 'العمليات (كل عملية في سطر)'), op, opPrev, opPanel));
       sh.appendChild(h('div', null, h('label', null, 'التاريخ'), dt));
       sh.appendChild(h('div', null, h('label', null, 'الوقت (اختياري)'), tmb));
       sh.appendChild(whyBox);
@@ -951,7 +925,6 @@
         close(); confirmBox('حذف هذه العملية؟', 'حذف', function () { state.entries = state.entries.filter(function (e) { return e.id !== entry.id; }); save(); render(); });
       } }, svg('trash', 20), 'حذف'));
       drawPrev();
-      setTimeout(function () { if (!entry) op.focus(); }, 80);
     });
   }
 

@@ -1467,7 +1467,7 @@
       row('التاريخ', dayName(e.date) + ' ' + dmy(e.date));
       row('الوقت', e.time || 'غير محدد');
       var stl = h('div', { class: 'drow' }, h('span', { class: 'dl' }, 'الحالة'));
-      stl.appendChild(h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, ST[k].l));
+      stl.appendChild(h('span', { style: 'background:' + ST[k].bg + ';color:' + ST[k].c + ';border-radius:10px;padding:4px 14px;font-size:15px;font-weight:700' }, ST[k].l));
       box.appendChild(stl);
       if (e.why && (k === 'cancelled' || k === 'postponed')) row('السبب', e.why);
       sh.appendChild(box);

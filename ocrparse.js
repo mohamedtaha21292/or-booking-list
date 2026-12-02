@@ -75,7 +75,9 @@
       groups.push(rest.slice(from));
       function j(a) { return a.map(function (w) { return w.text; }).join(' ').replace(/\s+/g, ' ').trim(); }
       /* a procedure ends with a bracket like (MAJ); if it does not, the gap was inside the text, so join the next group */
-      while (groups.length > 1 && !/\)\W*$/.test(j(groups[0]))) { groups[0] = groups[0].concat(groups[1]); groups.splice(1, 1); }
+      /* the operation must be one clearly separate cell: when the first cell has no bracket and other cells follow,
+         the row is ambiguous (an unlabelled column may sit before the operation), so it is dropped, never merged */
+      if (groups.length > 1 && !/\)\W*$/.test(j(groups[0]))) return;
       var op = j(groups[0] || []), dr = groups.length > 1 ? j(groups[1]) : '';
       /* never read a patient row, and never invent a person from an unlabelled column */
       if (PAT.test(op) || PAT.test(dr)) return;

@@ -887,10 +887,14 @@
         }
         if (open) opPanel.style.display = '';
       }
-      dr.addEventListener('focus', function () { buildDr(); drPanel.style.display = ''; });
-      dr.addEventListener('input', function () { buildDr(); drPanel.style.display = ''; });
-      op.addEventListener('focus', function () { drawOps(true); });
-      op.addEventListener('input', function () { drawOps(true); });
+      function openDr() { buildDr(); drPanel.style.display = ''; }
+      function openOps() { drawOps(true); }
+      dr.addEventListener('focus', openDr);
+      dr.addEventListener('input', openDr);
+      dr.addEventListener('click', openDr);   /* a second tap on an already focused field opens it again */
+      op.addEventListener('focus', openOps);
+      op.addEventListener('input', openOps);
+      op.addEventListener('click', openOps);
       function outsideTap(ev) {
         if (!document.body.contains(sh)) { document.removeEventListener('click', outsideTap, true); return; }
         if (drPanel.contains(ev.target) || ev.target === dr || opPanel.contains(ev.target) || ev.target === op) return;

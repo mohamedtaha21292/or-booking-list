@@ -933,7 +933,14 @@
         var pick = latin.length ? latin : hits;
         return pick.length === 1 ? String(pick[0].n) : '';
       }
-      function dpFor(name) { var k = drK(name); if (!k) return []; return ((state.sugg && state.sugg.dp) || []).filter(function (x) { return drK(x.dr) === k; }); }
+      /* the consultant's own procedures; the same name counts whichever way round it was saved */
+      function dpFor(name) {
+        var k = drK(name), sk = latSkel(name);
+        if (!k) return [];
+        return ((state.sugg && state.sugg.dp) || []).filter(function (x) {
+          return drK(x.dr) === k || (!!sk && latSkel(x.dr) === sk);
+        });
+      }
       function putLine(n) {
         var c = lineAt(op), before = op.value.slice(0, c.s), after = op.value.slice(c.e);
         op.value = before + n + after;

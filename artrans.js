@@ -2,6 +2,51 @@
    Nothing is sent anywhere: a built-in dictionary of surgical terms. Unknown Arabic words stay as typed. */
 (function () {
   var RAW_P = {
+    'زراعة القلب': 'Heart transplant',
+    'زراعة قلب': 'Heart transplant',
+    'زراعة الكبد': 'Liver transplant',
+    'زراعة كبد': 'Liver transplant',
+    'زراعة الكلى': 'Kidney transplant',
+    'زراعة الكلية': 'Kidney transplant',
+    'زراعة كلية': 'Kidney transplant',
+    'زراعة الرئة': 'Lung transplant',
+    'زراعة النخاع': 'Bone marrow transplant',
+    'زراعة القرنية': 'Corneal transplant',
+    'زراعة القوقعة': 'Cochlear implant',
+    'زراعة البنكرياس': 'Pancreas transplant',
+    'عملية القلب المفتوح': 'Open heart surgery',
+    'تغيير الصمام': 'Valve replacement',
+    'إصلاح الصمام': 'Valve repair',
+    'تثبيت الفقرات': 'Spinal fixation',
+    'استئصال الفص': 'Lobectomy',
+    'استئصال المريء': 'Esophagectomy',
+    'استئصال المثانة': 'Cystectomy',
+    'استئصال الحنجرة': 'Laryngectomy',
+    'استئصال المستقيم': 'Rectal resection',
+    'استئصال الورم الشحمي': 'Lipoma excision',
+    'استئصال الرحم الكلي': 'Total hysterectomy',
+    'استئصال مرارة': 'Cholecystectomy',
+    'إزالة المرارة': 'Cholecystectomy',
+    'ازالة المرارة': 'Cholecystectomy',
+    'عملية الزائدة': 'Appendectomy',
+    'عملية الفتق': 'Hernia repair',
+    'إصلاح فتاق': 'Hernia repair',
+    'بزل البطن': 'Paracentesis',
+    'بزل الصدر': 'Thoracentesis',
+    'تطعيم الجلد': 'Skin graft',
+    'ترقيع الجلد': 'Skin graft',
+    'استئصال الجلد': 'Skin excision',
+    'تسليك الشرايين': 'Angioplasty',
+    'رأب الأوعية': 'Angioplasty',
+    'قسطرة تشخيصية': 'Diagnostic catheterization',
+    'تنظير البطن': 'Laparoscopy',
+    'تنظير الصدر': 'Thoracoscopy',
+    'تنظير الحالب': 'Ureteroscopy',
+    'تنظير المثانة': 'Cystoscopy',
+    'تنظير الرحم': 'Hysteroscopy',
+    'تنظير الأنف': 'Nasal endoscopy',
+    'تنظير الأذن': 'Otoscopy',
+    'تنظير الحنجرة': 'Laryngoscopy',
     'استئصال المرارة': 'Cholecystectomy',
     'استئصال المرارة بالمنظار': 'Laparoscopic cholecystectomy',
     'استئصال الزائدة': 'Appendectomy',
@@ -149,6 +194,30 @@
     'الحجاب الحاجز': 'Diaphragm'
   };
   var RAW_W = {
+    'زراعة': 'Transplant',
+    'زراعه': 'Transplant',
+    'بزل': 'Aspiration',
+    'رتق': 'Repair',
+    'تطعيم': 'Grafting',
+    'ترقيع': 'Grafting',
+    'تكبير': 'Augmentation',
+    'تصغير': 'Reduction',
+    'قلع': 'Extraction',
+    'سحب': 'Extraction',
+    'تجميد': 'Cryotherapy',
+    'ليزر': 'Laser',
+    'صمام': 'Valve',
+    'فص': 'Lobe',
+    'نخاع': 'Bone marrow',
+    'قرنية': 'Cornea',
+    'قوقعة': 'Cochlea',
+    'بنكرياس': 'Pancreas',
+    'مستقيم': 'Rectum',
+    'شرج': 'Anus',
+    'حالب': 'Ureter',
+    'إحليل': 'Urethra',
+    'خصية': 'Testis',
+    'شفرة': 'Blade',
     'منظار': 'Endoscopy',
     'مناظير': 'Endoscopy',
     'مرارة': 'Gallbladder',
@@ -333,11 +402,32 @@
     }
     return out;
   }
+  /* "زراعة قلب" -> "Heart transplant": an organ followed by the procedure reads better in English. */
+  var PROC_AFTER = { 'Transplant': 'transplant', 'Excision': 'excision', 'Removal': 'removal', 'Biopsy': 'biopsy', 'Fixation': 'fixation', 'Drainage': 'drainage', 'Insertion': 'insertion', 'Replacement': 'replacement', 'Ligation': 'ligation', 'Amputation': 'amputation', 'Aspiration': 'aspiration', 'Grafting': 'graft', 'Extraction': 'extraction', 'Repair': 'repair' };
+  function mergeParts(ps) {
+    var out = [], i, a, b;
+    for (i = 0; i < ps.length; i++) {
+      a = ps[i]; b = ps[i + 1];
+      if (b && !a.u && !b.u && PROC_AFTER[a.t] && /^[A-Z]/.test(b.t)) { out.push({ t: b.t + ' ' + PROC_AFTER[a.t], u: false }); i++; }
+      else out.push(a);
+    }
+    return out;
+  }
   function toEn(text) {
-    var ps = parts(text), s = ps.map(function (p) { return p.t; }).join(' ').replace(/\s+/g, ' ').trim();
+    var ps = mergeParts(parts(text)), s = ps.map(function (p) { return p.t; }).join(' ').replace(/\s+/g, ' ').trim();
     if (s) s = s.charAt(0).toUpperCase() + s.slice(1);
     return s;
   }
+  /* Built-in catalogue of common operations, English first, Arabic label for searching. */
+  var PROCS = [], seen = {};
+  var PROC_RE = /ectomy|otomy|oscopy|plasty|repair|removal|excision|transplant|implant|insertion|replacement|drainage|fixation|biopsy|lithotripsy|dialysis|bypass|ligation|suturing|debridement|dilatation|dilation|amputation|catheterization|graft|aspiration|extraction|sleeve|balloon|stripping|resection|mesh|cast|section|delivery|stent|pacemaker|IUD|drain/i;
+  var SKIP = { 'general surgery': 1, 'vascular surgery': 1, 'plastic surgery': 1, 'pediatric surgery': 1, 'oncology surgery': 1, 'neurosurgery': 1, 'orthopedic surgery': 1, 'bariatric surgery': 1, 'urology': 1, 'ent': 1, 'maxillofacial': 1 };
+  Object.keys(RAW_P).forEach(function (ar) {
+    var en = RAW_P[ar], k = en.toLowerCase();
+    if (seen[k] || SKIP[k] || !PROC_RE.test(en)) return;
+    seen[k] = 1; PROCS.push({ en: en, ar: ar });
+  });
+  PROCS.sort(function (a, b) { return a.en < b.en ? -1 : a.en > b.en ? 1 : 0; });
   function hasUnknown(text) { return parts(text).some(function (p) { return p.u; }); }
-  window.ArTrans = { toEn: toEn, parts: parts, hasAr: hasAr, hasUnknown: hasUnknown };
+  window.ArTrans = { toEn: toEn, parts: parts, hasAr: hasAr, hasUnknown: hasUnknown, PROCS: PROCS };
 })();

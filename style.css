@@ -254,3 +254,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pkname:active { background: #eef7f6; }
 .pkdel { flex: none; width: 46px; height: 46px; background: none; border: 0; color: #c0392b; font-size: 15px; }
 .pkempty { padding: 13px 12px; color: #6b7c7e; font-size: 13px; }
+
+/* Procedure picker: search box, sections, and the two small icons in the consultant field */
+.pksearch { width: 100%; border: 0; border-bottom: 1.5px solid #e6f0ef; border-radius: 0; padding: 12px; font-family: inherit; font-size: 15px; font-weight: 700; color: #123c42; background: #fff; }
+.pksearch:focus { outline: 0; }
+.pksec { padding: 8px 12px 5px; font-size: 11px; font-weight: 700; color: #7b8c8e; background: #f7fbfb; }
+.pkbtns { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; }
+.pkmini { width: 36px; height: 36px; border: 0; border-radius: 11px; background: #eef7f6; color: #0f5a63; font-size: 15px; line-height: 1; }
+.pkmini:active { background: #dcefed; }
+.pkwrap input { padding-inline-end: 88px; }
+.pk-ico { color: #0f5a63; font-size: 15px; }

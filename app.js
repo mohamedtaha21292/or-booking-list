@@ -325,7 +325,8 @@
     var by = {}, order = [];
     dps.forEach(function (it) { var k = drK(it.dr); if (!by[k]) { by[k] = { dr: it.dr, items: [] }; order.push(k); } by[k].items.push(it); });
     order.forEach(function (k) {
-      app.appendChild(h('div', { class: 'nmsub' }, 'د. ' + by[k].dr));
+      var nm = String(by[k].dr || '').trim();
+      app.appendChild(h('div', { class: 'nmsub' }, /^\s*(?:\u062F\.?|dr\.?|doctor\.?|prof\.?)/i.test(nm) ? nm : '\u062F. ' + nm));
       var box = h('div', { class: 'sugc' });
       by[k].items.forEach(function (it) { box.appendChild(h('button', { type: 'button', class: 'sugbtn', onclick: function () { delSugg('dp', it, render); } }, it.n)); });
       app.appendChild(box);

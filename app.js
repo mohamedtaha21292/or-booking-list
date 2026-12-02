@@ -380,31 +380,149 @@
     return out;
   }
   function serialDate(n) { var d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  /* A real date cell only: an Excel date serial in the 2000-2100 window, or a date written with a year
+     between 2000 and 2100. Times, plain numbers and 2-digit years such as 01/01/53 are refused, so a
+     time column can never turn into 01/01/1953. */
+  function okYear(y) { return y >= 2000 && y <= 2100; }
+  function hasLetters(s) { return /[\u0600-\u06FFA-Za-z]/.test(String(s || '')); }
   function toDateStr(cell) {
     if (!cell || cell.v === '' || cell.v == null) return '';
-    if (cell.t !== 's' && cell.t !== 'inlineStr' && !isNaN(+cell.v)) { var n = +cell.v; if (n > 20000 && n < 80000) return serialDate(n); }
+    if (cell.t !== 's' && cell.t !== 'inlineStr' && !isNaN(+cell.v)) {
+      var n = +cell.v;
+      if (n > 36526 && n < 73051) return serialDate(n);
+      return '';
+    }
     var s = String(cell.v).trim();
-    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
-    m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/); if (m) return m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
-    var d = new Date(s); if (!isNaN(d.getTime())) return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return okYear(+m[1]) ? m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]) : '';
+    m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?!\d)/);
+    if (m) { var y = +m[3]; return okYear(y) ? y + '-' + pad(+m[2]) + '-' + pad(+m[1]) : ''; }
     return '';
   }
-  function parseOrSheet(rows, ss) {
+  /* an Excel time is a fraction of a day: 0.3333 -> 08:00, 0.4166 -> 10:00 */
+  function excelTime(n) {
+    if (n == null || !isFinite(n) || n < 0 || n >= 1) return '';
+    var mins = Math.round(n * 1440) % 1440;
+    return pad(Math.floor(mins / 60)) + ':' + pad(mins % 60);
+  }
+  function timeCell(cell) {
+    if (!cell || cell.v === '' || cell.v == null) return '';
+    if (cell.t !== 's' && cell.t !== 'inlineStr' && !isNaN(+cell.v)) return excelTime(+cell.v);
+    var s = String(cell.v).trim(), m = s.match(/^(\d{1,2})\s*[:.]\s*(\d{2})$/);
+    if (m) { var hh = +m[1], mm = +m[2]; if (hh < 24 && mm < 60) return pad(hh) + ':' + pad(mm); }
+    return '';
+  }
+  /* a person's name, never a number or a unit code such as ARUROLOP or ULTRA MAJ */
+  function looksLikeName(v) {
+    v = String(v || '').trim();
+    if (!v || !hasLetters(v)) return false;
+    if (/^[A-Z][A-Z0-9 .\-]*$/.test(v) && v.length <= 16 && !/\s{2,}/.test(v)) return false; /* all-caps code */
+    if (/^[\d.\s]+$/.test(v)) return false;
+    return true;
+  }
+  /* ---- any-layout sheet reader -----------------------------------------
+     Works out the columns from the header words when there is a header row, and from
+     what the cells actually contain when there is not: a procedure column, a consultant
+     column, a time column (Excel time fractions become HH:MM), a date column. Patient
+     columns, serial numbers, specialty and unit codes are left out. */
+  var HDR = [
+    ['dr', /(استشاري|الإستشاري|الطبيب|طبيب|دكتور|doctor|surgeon|consultant)/i],
+    ['op', /(عملي|عملية|العمليات|operation|procedure|surgery|proc\b)/i],
+    ['time', /(وقت|الوقت|الساعة|الساعه|time|start)/i],
+    ['date', /(تاريخ|التاريخ|date)/i],
+    ['room', /(غرفة|غرف|room|theatre)/i],
+    ['skip', /(مريض|المريض|patient|sex|age|عمر|سن|رقم|number|hospital|id\b|code|تخصص|special|unit|قسم|diagnos)/i]
+  ];
+  function cellInfo(c, ss) {
+    if (!c) return { txt: '', num: null, isNum: false };
+    var raw = c.v == null ? '' : String(c.v);
+    if (c.t === 's') raw = String(ss[+c.v] || '');
+    var isStr = (c.t === 's' || c.t === 'inlineStr');
+    var num = (!isStr && raw.trim() !== '' && !isNaN(+raw)) ? +raw : null;
+    return { txt: String(raw).trim(), num: num, isNum: num !== null };
+  }
+  function hdrKind(t) {
+    if (!t) return '';
+    for (var i = 0; i < HDR.length; i++) { if (HDR[i][1].test(t)) return HDR[i][0]; }
+    return '';
+  }
+  function parseAnySheet(rows, ss) {
+    var info = rows.map(function (r) { return (r || []).map(function (c) { return cellInfo(c, ss); }); });
+    /* 1) a header row anywhere near the top: the words tell us the columns */
+    var map = {}, hdr = -1;
+    for (var ri = 0; ri < Math.min(info.length, 25); ri++) {
+      var m = {}, hits = 0;
+      info[ri].forEach(function (c, ci) {
+        var k = hdrKind(c.txt);
+        if (!k) return;
+        if (k === 'skip') { if (!(ci in m)) m[ci] = 'skip'; return; }
+        if (!(ci in m)) { m[ci] = k; hits++; }
+      });
+      if (m && (Object.keys(m).indexOf('0') >= 0 || true) && hits >= 2 && (Object.keys(m).some(function (k) { return m[k] === 'op'; }) || Object.keys(m).some(function (k) { return m[k] === 'dr'; }))) { map = m; hdr = ri; break; }
+    }
+    var colOf = {};
+    Object.keys(map).forEach(function (ci) { var k = map[ci]; if (!colOf[k]) colOf[k] = +ci; });
+    var body = hdr >= 0 ? info.slice(hdr + 1) : info;
+    /* 2) no header (or a missing column): profile what the cells contain */
+    var width = 0; body.forEach(function (r) { width = Math.max(width, r.length); });
+    var prof = [];
+    for (var i = 0; i < width; i++) prof.push({ i: i, count: 0, letters: 0, names: 0, frac: 0, serial: 0, dates: 0, lenSum: 0, rooms: 0 });
+    body.forEach(function (r) {
+      r.forEach(function (c, ci) {
+        if (!c || (!c.txt && !c.isNum)) return;
+        var p = prof[ci]; if (!p) return;
+        p.count++;
+        if (c.isNum) {
+          if (c.num >= 0 && c.num < 1) p.frac++;
+          if (c.num > 36526 && c.num < 73051) p.serial++;
+          return;
+        }
+        if (hasLetters(c.txt)) { p.letters++; p.lenSum += c.txt.length; }
+        if (looksLikeName(c.txt)) p.names++;
+        if (/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}$/.test(c.txt)) p.dates++;
+        if (/^OR\s*[-–]?\s*\d{1,2}$/i.test(c.txt)) p.rooms++;
+      });
+    });
+    function pick(test, exclude) {
+      var best = -1, bestScore = 0;
+      prof.forEach(function (p) {
+        if (exclude && exclude.indexOf(p.i) >= 0) return;
+        var s = test(p);
+        if (s > bestScore) { bestScore = s; best = p.i; }
+      });
+      return bestScore > 0 ? best : -1;
+    }
+    var used = [];
+    if (colOf.date == null) { var dc = pick(function (p) { return p.serial * 3 + p.dates; }); if (dc >= 0) { colOf.date = dc; used.push(dc); } }
+    if (colOf.time == null) { var tc = pick(function (p) { return p.frac; }, used); if (tc >= 0) { colOf.time = tc; used.push(tc); } }
+    if (colOf.op == null) { var oc = pick(function (p) { return p.letters ? p.letters * (p.lenSum / p.letters) : 0; }, used); if (oc >= 0) { colOf.op = oc; used.push(oc); } }
+    if (colOf.dr == null) { var rc = pick(function (p) { return p.names >= Math.max(1, p.count * 0.5) ? p.names : 0; }, used); if (rc >= 0) { colOf.dr = rc; used.push(rc); } }
+    if (colOf.room == null) { var rm = pick(function (p) { return p.rooms; }, []); if (rm >= 0) colOf.room = rm; }
+    if (colOf.op == null) return [];
+    /* 3) read the rows */
     var cases = [], roomName = '', lastDate = '';
-    rows.forEach(function (row) {
-      function txt(i) { var c = row[i]; if (!c) return ''; if (c.t === 's') return String(ss[+c.v] || ''); return String(c.v || ''); }
-      var a = txt(0).trim();
-      var head = a.match(/^OR\s*[-–]?\s*(\d{1,2})$/i);
-      if (head) { roomName = 'OR ' + (+head[1]); return; }
-      if (!a) return;
-      if (/^patient/i.test(a) || /sex\s*\/?\s*age/i.test(a)) return;
-      var op = txt(3).trim(); if (!op) return;
-      var d = toDateStr(row[2]) || lastDate; if (!d) return;
-      lastDate = d;
-      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: txt(4).trim(), sp: '', date: d });
+    body.forEach(function (r) {
+      function at(ci) { return ci == null || !r[ci] ? { txt: '', num: null, isNum: false } : r[ci]; }
+      var first = '', firstI = -1;
+      for (var k = 0; k < r.length; k++) { if (r[k] && (r[k].txt || r[k].isNum)) { first = r[k].txt; firstI = k; break; } }
+      var head = first.match(/^OR\s*[-–]?\s*(\d{1,2})$/i);
+      if (head && firstI !== colOf.op) { roomName = 'OR ' + (+head[1]); return; }
+      if (colOf.room != null) { var rv = at(colOf.room).txt, rm2 = rv.match(/^OR\s*[-–]?\s*(\d{1,2})$/i) || rv.match(/^(\d{1,2})$/); if (rm2) roomName = 'OR ' + (+rm2[1]); }
+      var op = at(colOf.op).txt;
+      if (!op || !hasLetters(op) || hdrKind(op) === 'op' || hdrKind(op) === 'skip') return;
+      var dr = '';
+      if (colOf.dr != null) { var dv = at(colOf.dr).txt; if (looksLikeName(dv)) dr = dv; }
+      var time = '';
+      if (colOf.time != null) { var tv = at(colOf.time); time = tv.isNum ? excelTime(tv.num) : timeCell({ t: 'inlineStr', v: tv.txt }); }
+      if (!time) { for (var ti = 0; ti < r.length; ti++) { if (ti === colOf.date) continue; if (r[ti] && r[ti].isNum && r[ti].num >= 0 && r[ti].num < 1) { time = excelTime(r[ti].num); break; } } }
+      var d = '';
+      if (colOf.date != null) { var cd = at(colOf.date); d = toDateStr({ t: cd.isNum ? null : 'inlineStr', v: cd.isNum ? cd.num : cd.txt }); }
+      if (!d) { for (var di = 0; di < r.length; di++) { if (di === colOf.time) continue; var c2 = r[di]; if (!c2) continue; var dd = toDateStr({ t: c2.isNum ? null : 'inlineStr', v: c2.isNum ? c2.num : c2.txt }); if (dd) { d = dd; break; } } }
+      if (!d) d = lastDate; if (d) lastDate = d;
+      cases.push({ room: roomName || 'OR 1', op: window.OrOcr.shortOp(op), dr: dr, sp: '', time: time, date: d });
     });
     return cases;
   }
+  function parseOrSheet(rows, ss) { return parseAnySheet(rows, ss); }
   function roomForName(name) {
     var want = String(name).replace(/\s+/g, '').toUpperCase();
     var hit = state.rooms.filter(function (r) { return String(r.name).replace(/\s+/g, '').toUpperCase() === want; })[0];
@@ -458,18 +576,23 @@
     toast(msg);
   }
   function importPreview(cases) {
-    var dates = {};
-    cases.forEach(function (c) { dates[c.date] = 1; c.time = ''; });
+    var dates = {}, noDate = 0;
+    cases.forEach(function (c) { if (c.date) dates[c.date] = 1; else noDate++; });
     sheet(function (sh, close) {
       sh.appendChild(h('h2', null, 'استيراد ليستة · ' + cases.length + ' حالة'));
       var ds = Object.keys(dates).sort();
-      sh.appendChild(h('p', { class: 'hint' }, ds.length === 1 ? ('يوم ' + dmy(ds[0])) : ('أيام: ' + ds.map(dmy).join(' · '))));
+      if (ds.length) sh.appendChild(h('p', { class: 'hint' }, ds.length === 1 ? ('يوم ' + dmy(ds[0])) : ('أيام: ' + ds.map(dmy).join(' · '))));
+      var dtFix = null;
+      if (noDate) {
+        dtFix = h('input', { type: 'date', value: ds[0] || todayStr() });
+        sh.appendChild(h('div', null, h('label', null, 'تاريخ الحالات اللي من غير تاريخ (' + noDate + ')'), dtFix));
+      }
       sh.appendChild(h('p', { class: 'hint' }, 'اكتب الوقت لو عايز (مثلا 10 أو 1030) أو سيبه فاضي.'));
       var lastRoom = null, bad = false;
       cases.forEach(function (c) {
         var r = roomForName(c.room), rn = r ? r.name : (c.room + ' (مش موجودة)');
         if (rn !== lastRoom) { sh.appendChild(h('div', { class: 'gh' }, rn)); lastRoom = rn; }
-        var tb = timeBox('', function (v) { if (v === null) { bad = true; } else { c.time = v; } });
+        var tb = timeBox(c.time || '', function (v) { if (v === null) { bad = true; } else { c.time = v; } });
         tb.addEventListener('input', function () { bad = false; });
         sh.appendChild(h('div', { class: 'ocrrow improw' }, h('div', { class: 'imptx' }, h('b', null, c.op), h('small', null, [c.dr, c.sp].filter(Boolean).join(' · '))), tb));
       });
@@ -477,6 +600,7 @@
       sh.appendChild(h('button', { class: 'btn', onclick: function () {
         document.activeElement && document.activeElement.blur && document.activeElement.blur();
         if (sh.querySelector('.tmin.bad')) { toast('في وقت مش مظبوط'); return; }
+        if (dtFix) cases.forEach(function (c) { if (!c.date) c.date = dtFix.value || todayStr(); });
         close(); importSheet(cases);
       } }, 'استيراد'));
       sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'إلغاء'));
@@ -489,11 +613,13 @@
       toast('جاري قراءة الملف...');
       file.arrayBuffer().then(function (buf) {
         var zip = zipRead(buf); if (!zip) throw new Error('zip');
-        return Promise.all([zip.get('xl/sharedStrings.xml'), zip.get('xl/worksheets/sheet1.xml')]);
+        var jobs = [zip.get('xl/sharedStrings.xml')];
+        for (var si = 1; si <= 8; si++) jobs.push(zip.get('xl/worksheets/sheet' + si + '.xml'));
+        return Promise.all(jobs);
       }).then(function (parts) {
         var ss = parts[0] ? sharedStrings(parts[0]) : [];
-        var rows = parts[1] ? sheetRows(parts[1]) : [];
-        var cases = parseOrSheet(rows, ss);
+        var cases = [];
+        parts.slice(1).forEach(function (xml) { if (xml) cases = cases.concat(parseAnySheet(sheetRows(xml), ss)); });
         if (!cases.length) { toast('مفيش حالات في الملف'); return; }
         importPreview(cases);
       }).catch(function () { toast('مش عارف أقرا الملف'); });

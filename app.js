@@ -268,11 +268,12 @@
       return h('button', { class: 'mtile ' + cls, style: style, onclick: onclick },
         h('span', { class: 'ml' }, svg(icon, 22)), h('span', { class: 'mn' }, String(count)), h('span', { class: 'mt' }, label));
     }
+    /* الأربع مربعات فوق: ألوان قوية وواضحة في النور */
     app.appendChild(h('div', { class: 'mrow' },
-      mt('', 'background:' + ST.booked.bg + ';color:' + ST.booked.c, 'cal', 'ليسته اليوم', ntoday, function () { go('#/pending'); }),
-      mt(ntom ? 'new' : '', 'background:#e6e4f6;color:#5a4fa8', 'cplus', 'ليسته غدا', ntom, function () { go('#/upcoming'); }),
-      mt('', 'background:' + ST.postponed.bg + ';color:' + ST.postponed.c, 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
-      mt('', 'background:' + ST.cancelled.bg + ';color:' + ST.cancelled.c, 'x', 'الملغية', ncan, function () { go('#/cancelled'); })));
+      mt('', 'background:#0d6e63;color:#fff', 'cal', 'ليسته اليوم', ntoday, function () { go('#/pending'); }),
+      mt(ntom ? 'new' : '', 'background:#4b459e;color:#fff', 'cplus', 'ليسته غدا', ntom, function () { go('#/upcoming'); }),
+      mt('', 'background:#b8781a;color:#fff', 'clock', 'المؤجلات', npost, function () { go('#/postponed'); }),
+      mt('', 'background:#b23a3a;color:#fff', 'x', 'الملغية', ncan, function () { go('#/cancelled'); })));
     var res = h('div'), rest = h('div');
     var g = h('div', { class: 'grid' });
     app.appendChild(searchBox(function (q) {

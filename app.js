@@ -258,7 +258,7 @@
     app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', '#/home', 'door'));
     var td0 = todayStr();
     var ndone = state.entries.filter(function (e) { return stOf(e) === 'done' && roomOf(e.room); }).length;
-    var ntoday = state.entries.filter(function (e) { return roomOf(e.room) && orVisible(e); }).length;
+    var ntoday = state.entries.filter(function (e) { return roomOf(e.room) && todayVisible(e); }).length;
     var ncan = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).length;
     var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date <= td0; }).length;
     var tm1 = new Date(); tm1.setDate(tm1.getDate() + 1);
@@ -1191,7 +1191,7 @@
         if (dv) { sg.push({ k: 'dr', n: dv }); lines.forEach(function (l) { sg.push({ k: 'dp', n: l, dr: dv }); }); }
         if (sg.length && window.ORCloud && ORCloud.saveSugg) ORCloud.saveSugg(sg);
         sessionStorage.setItem('or-lastdate', dt.value);
-        save(); close(); render(); toast('تم الحفظ');
+        save(); close(); render(); toast('تم الحفظ · ' + dmy(dt.value));
       } }, svg('check', 22), 'حفظ الحالة'));
       if (entry) sh.appendChild(h('button', { class: 'btn red', onclick: function () {
         close(); confirmBox('حذف هذه العملية؟', 'حذف', function () { state.entries = state.entries.filter(function (e) { return e.id !== entry.id; }); save(); render(); });
@@ -1221,7 +1221,7 @@
     if (st === 'active') { // the sheet currently shown, whatever its date
       var out = [], tot = 0, dset = {};
       state.rooms.forEach(function (r) {
-        var l = state.entries.filter(function (e) { return e.room === r.id && orVisible(e); }).sort(sortE); l = grpDr(l);
+        var l = state.entries.filter(function (e) { return e.room === r.id && todayVisible(e); }).sort(sortE); l = grpDr(l);
         if (l.length) { out.push({ room: r, list: l }); tot += l.length; l.forEach(function (e) { dset[e.date] = 1; }); }
       });
       var dlist = Object.keys(dset).sort(), one = dlist.length === 1 ? dlist[0] : null;
@@ -1292,7 +1292,7 @@
   function entryRow(room, e, showRoom) {
     var k = stOf(e), sub = [e.dr ? 'د. ' + e.dr.replace(/^د\.?\s*/, '') : ''].filter(Boolean).join(' · ');
     if (showRoom) sub = [room.name, dmy(e.date), sub].filter(Boolean).join(' · ');
-    return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
+    return h('div', { class: 'entry', role: 'button', tabindex: 0, onclick: function () { entryDetails(room, e); } },
       e.time ? h('span', { class: 'tm' }, e.time) : null,
       h('span', { class: 'tx' }, h('b', null, opDisp(e)), sub ? h('span', null, sub) : null, whyEl(e)),
       (k !== 'booked') ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
@@ -1315,7 +1315,7 @@
         parent.appendChild(card);
       }
       var k = stOf(e), room = roomOf(e.room);
-      card.appendChild(h('div', { class: 'gr', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
+      card.appendChild(h('div', { class: 'gr', role: 'button', tabindex: 0, onclick: function () { entryDetails(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
         h('span', { class: 'tx' }, h('b', null, opDisp(e)), showRoom ? h('span', null, room.name) : null, whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
@@ -1348,7 +1348,7 @@
     app.appendChild(top(future ? 'ليسته غدا' : 'ليسته اليوم', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
     if (!future) app.appendChild(shareBtns('active'));
     var td = todayStr();
-    var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? (e.date > td && stOf(e) === 'booked') : orVisible(e)); }).sort(sortE); list = grpDr(list);
+    var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? (e.date > td && stOf(e) === 'booked') : todayVisible(e)); }).sort(sortE); list = grpDr(list);
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }
     if (future) { drGroups(app, list, true, function (d) { return h('div', { class: 'dayh dsend' }, h('span', null, dayName(d) + ' ' + dmy(d)), h('button', { class: 'dsb', onclick: function () { listShare('day:' + d); } }, svg('send', 17), 'ابعت واتساب')); }); return; }
     var cur = '';
@@ -1360,7 +1360,7 @@
       }
       var k = stOf(e), room = roomOf(e.room), sub = [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ');
       function setS(s2) { return function (ev) { ev.stopPropagation(); touched[e.id] = 1; setStatus(e, s2 === k ? 'booked' : s2, render); }; }
-      app.appendChild(h('div', { class: 'entry' + (k !== 'booked' ? ' dn' : ''), style: k !== 'booked' ? 'border-inline-start:6px solid ' + ST[k].c : '', role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
+      app.appendChild(h('div', { class: 'entry' + (k !== 'booked' ? ' dn' : ''), style: k !== 'booked' ? 'border-inline-start:6px solid ' + ST[k].c : '', role: 'button', tabindex: 0, onclick: function () { entryDetails(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
         h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
@@ -1450,6 +1450,38 @@
     } else if (e.date !== todayStr()) return false; // no import yet: today only
     if (stOf(e) !== 'done') return true;
     return !roomHidden(e); // done fades 3h after its time
+  }
+  /* ليسته اليوم ما بتعرضش عمليات تاريخها بعد النهارده: دي بتظهر في ليسته غدا بس */
+  function todayVisible(e) { return orVisible(e) && !(e.date > todayStr()); }
+  /* تفاصيل العملية: كل البيانات في مكان واحد، ومنها تعديل أو تغيير الحالة */
+  function entryDetails(room, e) {
+    var r = room || roomOf(e.room);
+    sheet(function (sh, close) {
+      var k = stOf(e);
+      sh.appendChild(h('h2', null, 'تفاصيل العملية · ' + (r ? r.name : '')));
+      var box = h('div', { class: 'dbox' });
+      function row(lbl, val) { box.appendChild(h('div', { class: 'drow' }, h('span', { class: 'dl' }, lbl), h('span', { class: 'dv' }, val || '—'))); }
+      row('الاستشاري', e.dr ? 'د. ' + drName(e) : 'بدون استشاري');
+      row('العملية', opDisp(e));
+      row('الغرفة', r ? r.name : '');
+      row('التاريخ', dayName(e.date) + ' ' + dmy(e.date));
+      row('الوقت', e.time || 'غير محدد');
+      var stl = h('div', { class: 'drow' }, h('span', { class: 'dl' }, 'الحالة'));
+      stl.appendChild(h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, ST[k].l));
+      box.appendChild(stl);
+      if (e.why && (k === 'cancelled' || k === 'postponed')) row('السبب', e.why);
+      sh.appendChild(box);
+      if (canEdit()) {
+        var stRow = h('div', { class: 'stchips' });
+        ['done', 'cancelled', 'postponed'].forEach(function (s2) {
+          var on = s2 === k;
+          stRow.appendChild(h('button', { type: 'button', class: 'stchip' + (on ? ' on' : ''), style: on ? 'background:' + ST[s2].c + ';color:#fff;border-color:' + ST[s2].c : 'color:' + ST[s2].c, onclick: function () { close(); setStatus(e, (s2 === k ? 'booked' : s2), render); } }, svg(SI[s2], 17), ST[s2].l));
+        });
+        sh.appendChild(stRow);
+        sh.appendChild(h('button', { class: 'btn', onclick: function () { close(); entryForm(r, e); } }, svg('edit', 20), 'تعديل العملية'));
+      }
+      sh.appendChild(h('button', { class: 'btn light', onclick: close }, 'إغلاق'));
+    });
   }
   function dayData(date, vis) {
     var out = [];

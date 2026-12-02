@@ -83,6 +83,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stp { flex: none; padding: 4px 10px; border-radius: 10px; font-size: 12px; }
 .stchips { display: flex; gap: 8px; }
 .stchip { flex: 1; min-height: 48px; border: 1.5px solid #c4dddc; border-radius: 14px; background: #f7fbfb; color: #2a5a60; font-size: 16px; }
+.dbox { border: 1.5px solid #d8eaea; border-radius: 16px; background: #f7fbfb; padding: 4px 12px; }
+.drow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #d8e7e7; }
+.drow:last-child { border-bottom: 0; }
+.drow .dl { font-size: 14px; color: #57707a; font-weight: 400; flex: none; }
+.drow .dv { font-size: 16px; color: #123c42; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
 .strow { display: flex; gap: 5px; margin-top: 2px; direction: ltr; }
 .sti { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 10px; font-size: 14px; background: #eef3f3; color: #9db0b2; }
 .sti.z svg { opacity: .6; }

@@ -70,6 +70,7 @@
     if (!state || !state.rooms || !state.rooms.length) state = { rooms: defaultRooms(), entries: (state && state.entries) || [] };
     if (!state.entries) state.entries = [];
     if (!state.sugg) state.sugg = { op: [], dr: [], dp: [] };
+    if (!state.tiles) state.tiles = {};
   }
   function mirror() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function snapOf(s) {
@@ -124,6 +125,43 @@
     });
   }
   function roomOf(id) { return state.rooms.filter(function (r) { return r.id === id; })[0]; }
+  /* مربع الاستشاريين: اسمه وأيقونته بيتعدلوا من التلات نقط (للمسؤول والمشرف بس) */
+  function tileOf(id) { return (state.tiles && state.tiles[id]) || {}; }
+  function tileName() { return String(tileOf('drs').name || 'اسماء الاستشاريين'); }
+  function tileIcon() { var ic = String(tileOf('drs').icon || ''); return ICONS[ic] ? ic : 'activity'; }
+  function tileMenu() {
+    sheet(function (sh, close) {
+      sh.appendChild(h('h2', null, tileName()));
+      sh.appendChild(h('button', { class: 'menuitem', onclick: function () { close(); tileForm(); } }, svg('edit', 22), 'تعديل الاسم والأيقونة'));
+      sh.appendChild(h('button', { class: 'menuitem', onclick: close }, svg('back', 22), 'رجوع'));
+    });
+  }
+  function tileForm() {
+    sheet(function (sh, close) {
+      var t = tileOf('drs');
+      var inp = h('input', { value: tileName(), placeholder: 'اسم المربع', maxlength: 40 });
+      sh.appendChild(h('h2', null, 'تعديل مربع الاستشاريين'));
+      sh.appendChild(inp);
+      var cur = String(t.icon || '');
+      var icRow = h('div', { class: 'icrow' });
+      ROOM_ICON_PICK.forEach(function (ic) {
+        var b = h('button', { class: 'icpick' + (ic === cur ? ' on' : ''), 'aria-label': ic, onclick: function () {
+          cur = cur === ic ? '' : ic;
+          Array.prototype.forEach.call(icRow.children, function (c) { c.classList.toggle('on', c === b && cur === ic); });
+        } }, svg(ic, 22));
+        icRow.appendChild(b);
+      });
+      sh.appendChild(icRow);
+      sh.appendChild(h('button', { class: 'btn', onclick: function () {
+        var v = inp.value.trim(); if (!v) { toast('اكتب الاسم'); return; }
+        state.tiles = state.tiles || {};
+        state.tiles.drs = { id: 'drs', name: v, icon: cur || '' };
+        if (window.ORCloud && ORCloud.setTile) ORCloud.setTile(state.tiles.drs);
+        mirror(); close(); render();
+      } }, 'حفظ'));
+      setTimeout(function () { inp.focus(); }, 80);
+    });
+  }
   function entriesOf(id) { return state.entries.filter(function (e) { return e.room === id; }); }
   function unsent(id) { return state.entries.filter(function (e) { return !e.sent && (!id || e.room === id); }).length; }
   var ST = { booked: { l: 'حجز', c: '#2a6f97', bg: '#dcebf7' }, done: { l: 'تمت', c: '#1f9d55', bg: '#d9ecd6' }, cancelled: { l: 'ملغية', c: '#c0392b', bg: '#f8dcd8' }, postponed: { l: 'مؤجلة', c: '#c58a00', bg: '#fff0c2' } };
@@ -306,8 +344,9 @@
     });
     if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
-    g.appendChild(h('button', { class: 'card add', onclick: function () { go('#/drs'); } },
-      h('span', { class: 'ci' }, svg('activity', 28)), h('b', null, 'اسماء الاستشاريين'),
+    g.appendChild(h('div', { class: 'card add', role: 'button', tabindex: 0, onclick: function () { go('#/drs'); } },
+      canEdit() ? h('button', { class: 'dots', 'aria-label': 'خيارات', onclick: function (e) { e.stopPropagation(); tileMenu(); } }, svg('dots', 22)) : null,
+      h('span', { class: 'ci' }, svg(tileIcon(), 28)), h('b', null, tileName()),
       h('small', null, suggList('dr').length + ' اسم')));
     rest.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: importList }, svg('copy', 20), 'استيراد ليستة (Excel)'),
@@ -353,7 +392,7 @@
 
   /* الاستشاريين: كل اسم لوحده، وجواه عملياته */
   function drsPage() {
-    app.appendChild(top('اسماء الاستشاريين', 'كل استشاري وعملياته', '#/rooms', 'activity'));
+    app.appendChild(top(tileName(), 'كل استشاري وعملياته', '#/rooms', tileIcon()));
     var drs = suggList('dr');
     if (!drs.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش استشاريين مسجلين لسه — دوس «استشاري جديد»'));
     drs.forEach(function (it) {
@@ -1812,7 +1851,7 @@
     var local = { rooms: state.rooms.slice(), entries: state.entries.slice() };
     var first = !cloudReady;
     var roomsIn = (d.rooms && d.rooms.length) ? d.rooms.slice() : defaultRooms();
-    state = { rooms: roomsIn, entries: (d.entries || []).slice(), sugg: d.sugg || { op: [], dr: [], dp: [] } };
+    state = { rooms: roomsIn, entries: (d.entries || []).slice(), sugg: d.sugg || { op: [], dr: [], dp: [] }, tiles: d.tiles || {} };
     cloudReady = true;
     activeBatch = (d.meta && d.meta.state && d.meta.state.active) || '';
     if (!activeBatch && window.ORCloud && ORCloud.setActiveBatch) {

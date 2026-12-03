@@ -15,7 +15,7 @@
   var NTFY = 'https://ntfy.sh/orbk-taha-7f3k9q2m';
 
   var db = null, auth = null, admin = false, manager = false, email = '';
-  var rooms = null, entries = null, meta = null, sugg = { op: [], dr: [], dp: [] }, onData = null, onAuth = null, started = false;
+  var rooms = null, entries = null, meta = null, tiles = {}, sugg = { op: [], dr: [], dp: [] }, onData = null, onAuth = null, started = false;
 
   function keys(e) {
     return {
@@ -32,7 +32,7 @@
   }
   function fire() {
     if (!started || rooms === null || entries === null) return;
-    onData({ rooms: rooms, entries: entries, meta: meta || {}, sugg: sugg });
+    onData({ rooms: rooms, entries: entries, meta: meta || {}, tiles: tiles || {}, sugg: sugg });
   }
   function init(cbData, cbAuth) {
     onData = cbData; onAuth = cbAuth;
@@ -53,6 +53,12 @@
         rooms = s.docs.map(function (d) { return d.data(); });
         fire();
       }, function () { rooms = rooms || []; fire(); });
+      /* Tile labels: the consultants tile name and icon, edited by the owner/supervisor only. */
+      db.collection('or_tiles').onSnapshot(function (s) {
+        tiles = {};
+        s.docs.forEach(function (d) { tiles[d.id] = d.data(); });
+        fire();
+      }, function () { tiles = tiles || {}; fire(); });
       db.collection('or_entries').onSnapshot(function (s) {
         entries = s.docs.map(function (d) { return d.data(); });
         started = true;
@@ -114,6 +120,11 @@
     if (!db || !(admin || manager)) return Promise.resolve();
     return db.collection('or_rooms').doc(String(r.id)).set({ id: String(r.id), name: String(r.name || ''), icon: String(r.icon || '') }).catch(function () {});
   }
+  /* Tile name/icon (the consultants tile). Owner and supervisor only, same as rooms. */
+  function setTile(t) {
+    if (!db || !(admin || manager)) return Promise.resolve();
+    return db.collection('or_tiles').doc(String(t.id)).set({ id: String(t.id), name: String(t.name || ''), icon: String(t.icon || '') }).catch(function () {});
+  }
   function deleteRoom(id) {
     if (!db || !(admin || manager)) return Promise.resolve();
     return db.collection('or_rooms').doc(String(id)).delete().catch(function () {});
@@ -171,6 +182,6 @@
     ntfyUrl: NTFY,
     email: function () { return email; },
     addEntry: addEntry, updateEntry: updateEntry, deleteEntry: deleteEntry,
-    setRoom: setRoom, deleteRoom: deleteRoom, setActiveBatch: setActiveBatch, notify: notify, saveSugg: saveSugg, delSugg: delSugg
+    setRoom: setRoom, deleteRoom: deleteRoom, setTile: setTile, setActiveBatch: setActiveBatch, notify: notify, saveSugg: saveSugg, delSugg: delSugg
   };
 })();

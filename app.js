@@ -307,7 +307,7 @@
     if (canEdit()) g.appendChild(h('button', { class: 'card add', onclick: function () { roomForm(null); } },
       h('span', { class: 'ci' }, svg('plus', 28)), h('b', null, 'إضافة غرفة')));
     g.appendChild(h('button', { class: 'card add', onclick: function () { go('#/drs'); } },
-      h('span', { class: 'ci' }, svg('activity', 28)), h('b', null, 'الاستشاريين'),
+      h('span', { class: 'ci' }, svg('activity', 28)), h('b', null, 'اسماء الاستشاريين'),
       h('small', null, suggList('dr').length + ' اسم')));
     rest.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: importList }, svg('copy', 20), 'استيراد ليستة (Excel)'),
@@ -353,7 +353,7 @@
 
   /* الاستشاريين: كل اسم لوحده، وجواه عملياته */
   function drsPage() {
-    app.appendChild(top('الاستشاريين', 'كل استشاري وعملياته', '#/rooms', 'activity'));
+    app.appendChild(top('اسماء الاستشاريين', 'كل استشاري وعملياته', '#/rooms', 'activity'));
     var drs = suggList('dr');
     if (!drs.length) app.appendChild(h('div', { class: 'empty' }, 'مفيش استشاريين مسجلين لسه — دوس «استشاري جديد»'));
     drs.forEach(function (it) {

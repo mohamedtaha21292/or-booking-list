@@ -312,3 +312,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pill-list:active { background: #d3e4f3; }
 .pill-save { background: #dff0e4; color: #177a43; }
 .pill-save:active { background: #cde9d6; }
+
+/* حقوق الملكية: سطر صغير في آخر كل صفحة */
+.owner { text-align:center; font-size:11px; line-height:1.6; color:#8aa0a1; font-weight:400; padding:18px 10px 26px; }

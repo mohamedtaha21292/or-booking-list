@@ -1,3 +1,6 @@
+/* OR Booking list — تصميم وتطوير: محمد طه · جميع الحقوق محفوظة
+   Designed and developed by Mohamed Taha. Copyright (c) 2026 Mohamed Taha. All rights reserved.
+   See LICENSE. */
 (function () {
   'use strict';
   var KEY = 'orbooking-v1';
@@ -1718,21 +1721,28 @@
     state.entries.forEach(function (e) { if (stOf(e) === 'booked' && e.date < td) { e.status = 'done'; ch = true; } });
     if (ch) save();
   }
+  /* حقوق الملكية: سطر صغير في آخر كل صفحة */
+  function ownerFoot() {
+    var f = h('div', { class: 'owner' }, 'تصميم وتطوير: محمد طه · جميع الحقوق محفوظة');
+    if (document.querySelector('.fab')) f.style.paddingBottom = '96px';
+    app.appendChild(f);
+  }
   function render() {
     app.innerHTML = '';
     Array.prototype.forEach.call(document.querySelectorAll('.scrim'), function (s) { s.remove(); });
     window.scrollTo(0, 0);
     var hsh = location.hash || '';
-    if (hsh.indexOf('#/room/') === 0) return roomPage(hsh.slice(7));
-    if (hsh === '#/summary') return summary();
-    if (hsh === '#/postponed') return postponedPage();
-    if (hsh === '#/cancelled') return cancelledPage();
-    if (hsh === '#/done') return donePage();
-    if (hsh === '#/pending') return pendingPage();
-    if (hsh === '#/upcoming') return upcomingPage();
-    if (hsh === '#/rooms') return rooms();
-    if (hsh === '#/drs') return drsPage();
-    welcome();
+    if (hsh.indexOf('#/room/') === 0) roomPage(hsh.slice(7));
+    else if (hsh === '#/summary') summary();
+    else if (hsh === '#/postponed') postponedPage();
+    else if (hsh === '#/cancelled') cancelledPage();
+    else if (hsh === '#/done') donePage();
+    else if (hsh === '#/pending') pendingPage();
+    else if (hsh === '#/upcoming') upcomingPage();
+    else if (hsh === '#/rooms') rooms();
+    else if (hsh === '#/drs') drsPage();
+    else welcome();
+    ownerFoot();
   }
   function authRow() {
     if (!window.ORCloud) return h('div');

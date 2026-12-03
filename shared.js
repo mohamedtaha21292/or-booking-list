@@ -1,4 +1,5 @@
 /* Shared store for the OR booking list.
+   تصميم وتطوير: محمد طه · جميع الحقوق محفوظة — Copyright (c) 2026 Mohamed Taha. All rights reserved. See LICENSE.
    Data lives in Firestore (project endoscopy-booking-b0297).
    Everyone can read and add a case; only the owner's Google account can edit, delete or manage rooms. */
 (function () {

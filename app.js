@@ -1572,7 +1572,8 @@
       var F = function (s) { return '700 ' + s + 'px Cairo, "Noto Sans Arabic", sans-serif'; };
       var allList = data.reduce(function (a, g) { return a.concat(g.list); }, []);
       var total = allList.length, tline = stLine(allList), BARH = 70;
-      var compact = !!(opt && opt.compact);
+      /* كل حالة بتظهر باسم عمليتها (مش عدد الحالات بس) في كل اللستات */
+      var compact = false;
       // build room cards with measured rows
       var cards = data.map(function (g) {
         var rows = [], hh = 62;
@@ -1698,7 +1699,6 @@
     data.forEach(function (g) {
       t += '\n*' + g.room.name + '* (' + g.list.length + ')\n';
       byDoctor(g.list).forEach(function (d) {
-        if (opt && opt.compact) { var et = earliest(d.list); t += (et ? et + ' - ' : '') + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' - ' + nCases(d.list.length) + '\n'; return; }
         t += '\n' + (d.name ? 'د. ' + d.name : 'بدون استشاري') + ' (' + d.list.length + ')\n';
         d.list.forEach(function (e) { t += (e.time ? e.time + ' - ' : '') + opDisp(e) + ' (' + (g.byDate ? roomOf(e.room).name : ST[stOf(e)].l) + ')' + ((e.why && stOf(e) !== 'booked' && stOf(e) !== 'done') ? '\n   السبب: ' + e.why : '') + '\n'; });
       });

@@ -245,7 +245,7 @@
       h('div', { class: 'wsig' },
         h('small', { class: 'wl' }, 'DESIGNED BY'),
         h('div', { class: 'wcols' },
-          h('div', { class: 'wcol' }, h('b', null, 'Mr.Emad Eldin'), h('b', null, 'Nursing supervisor.')),
+          h('div', { class: 'wcol' }, h('b', null, 'Mr.Emad Eldin'), h('b', null, 'OR Supervisor')),
           h('div', { class: 'wcol' }, h('b', null, 'Mr. Mohamed Taha'), h('b', null, 'H.N. Endoscopy'))))));
   }
 
@@ -305,7 +305,8 @@
     app.appendChild(top('الغرف', 'دوس على غرفة وسجّل العمليات', '#/home', 'door'));
     var td0 = todayStr();
     var ndone = state.entries.filter(function (e) { return stOf(e) === 'done' && roomOf(e.room); }).length;
-    var ntoday = state.entries.filter(function (e) { return roomOf(e.room) && todayVisible(e); }).length;
+    /* ليسته اليوم: حالات تاريخها النهارده بس (بتتحدث لوحدها بعد 12 بالليل) */
+    var ntoday = state.entries.filter(function (e) { return roomOf(e.room) && e.date === td0; }).length;
     var ncan = state.entries.filter(function (e) { return stOf(e) === 'cancelled' && roomOf(e.room); }).length;
     var npend = state.entries.filter(function (e) { return stOf(e) === 'booked' && roomOf(e.room) && e.date <= td0; }).length;
     var tm1 = new Date(); tm1.setDate(tm1.getDate() + 1);
@@ -1397,7 +1398,8 @@
     app.appendChild(top(future ? 'ليسته غدا' : 'ليسته اليوم', future ? 'عمليات محجوزة لأيام جاية' : 'كل العمليات ونتيجتها', '#/rooms'));
     if (!future) app.appendChild(shareBtns('active'));
     var td = todayStr();
-    var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? (e.date > td && stOf(e) === 'booked') : todayVisible(e)); }).sort(sortE); list = grpDr(list);
+    /* اليوم = تاريخ النهارده بالظبط. غدا = الحجوزات لأيام جاية (بتبدأ من بكرة). التواريخ اللي فاتت مش بتظهر في الاتنين. */
+    var list = state.entries.filter(function (e) { return roomOf(e.room) && (future ? (e.date > td && stOf(e) === 'booked') : e.date === td); }).sort(sortE); list = grpDr(list);
     if (!list.length) { app.appendChild(h('div', { class: 'empty' }, 'مفيش عمليات في الانتظار')); return; }
     if (future) { drGroups(app, list, true, function (d) { return h('div', { class: 'dayh dsend' }, h('span', null, dayName(d) + ' ' + dmy(d)), h('button', { class: 'dsb', onclick: function () { listShare('day:' + d); } }, svg('send', 17), 'ابعت واتساب')); }); return; }
     var cur = '';

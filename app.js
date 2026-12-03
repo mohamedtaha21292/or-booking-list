@@ -75,12 +75,15 @@
     (s.entries || []).forEach(function (e) { o.entries[e.id] = JSON.stringify(e); });
     return o;
   }
+  /* basics: rooms, room menus, icons, backup/restore — owner and supervisor only */
   function canEdit() { return !!(window.ORCloud && (ORCloud.canManage ? ORCloud.canManage() : ORCloud.isAdmin())); }
   function isManagerOnly() { return !!(window.ORCloud && ORCloud.isManager && ORCloud.isManager()); }
+  /* work options: anyone with the link, no login — add, details, edit, state, delete, consultants, import, send, clear all */
+  function canOperate() { return true; }
   function save() {
     mirror();
     if (!window.ORCloud || !cloudReady) return;
-    var now = snapOf(state), adm = canEdit(), added = 0;
+    var now = snapOf(state), adm = canEdit(), added = 0, upd = 0, del = 0;
     state.entries.forEach(function (e) {
       if (synced.entries[e.id]) return;
       ORCloud.addEntry(e);
@@ -88,21 +91,22 @@
     });
     /* Off-app alert: count only. No room name, doctor or case text leaves the app. */
     if (!adm && added) ORCloud.notify(added === 1 ? 'حجز جديد' : added + ' حجوزات جديدة');
+    /* كل من معه اللينك بيعدّل أو يمسح حالة، والتغيير بيتزامن من أي جهاز */
+    state.entries.forEach(function (e) { if (synced.entries[e.id] && synced.entries[e.id] !== now.entries[e.id]) { ORCloud.updateEntry(e); upd++; } });
+    Object.keys(synced.entries).forEach(function (id) { if (!now.entries[id]) { ORCloud.deleteEntry(id); del++; } });
+    /* الأساسيات: الغرف والأيقونات للمسؤول والمشرف بس */
     if (adm) {
       state.rooms.forEach(function (r) { if (synced.rooms[r.id] !== now.rooms[r.id]) ORCloud.setRoom(r); });
-      var upd = 0, del = 0;
-      state.entries.forEach(function (e) { if (synced.entries[e.id] && synced.entries[e.id] !== now.entries[e.id]) { ORCloud.updateEntry(e); upd++; } });
-      Object.keys(synced.entries).forEach(function (id) { if (!now.entries[id]) { ORCloud.deleteEntry(id); del++; } });
       Object.keys(synced.rooms).forEach(function (id) { if (!now.rooms[id]) ORCloud.deleteRoom(id); });
-      /* Supervision: supervisor actions ping the owner with actor + counts only. */
-      if (isManagerOnly()) {
-        var add2 = 0; state.entries.forEach(function (e) { if (!synced.entries[e.id]) add2++; });
-        var parts = [];
-        if (add2) parts.push('أضاف ' + add2);
-        if (upd) parts.push('عدّل ' + upd);
-        if (del) parts.push('مسح ' + del);
-        if (parts.length) ORCloud.notify('المشرف: ' + parts.join(' · '));
-      }
+    }
+    /* Supervision: supervisor actions ping the owner with actor + counts only. */
+    if (isManagerOnly()) {
+      var add2 = 0; state.entries.forEach(function (e) { if (!synced.entries[e.id]) add2++; });
+      var parts = [];
+      if (add2) parts.push('أضاف ' + add2);
+      if (upd) parts.push('عدّل ' + upd);
+      if (del) parts.push('مسح ' + del);
+      if (parts.length) ORCloud.notify('المشرف: ' + parts.join(' · '));
     }
     synced = now;
   }
@@ -308,10 +312,11 @@
     rest.appendChild(g);
     if (canEdit()) app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn light', onclick: backup }, svg('save', 20), 'نسخة احتياطية'),
-      h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع'),
+      h('button', { class: 'btn light', onclick: restore }, svg('copy', 20), 'استرجاع')));
+    app.appendChild(h('div', { class: 'row2' },
       h('button', { class: 'btn red', onclick: clearAll }, svg('trash', 20), 'مسح كل الحالات')));
     app.appendChild(authRow());
-    app.appendChild(h('div', { class: 'hint' }, 'القائمة مشتركة بين كل الأجهزة · التعديل للمسؤول والمشرف'));
+    app.appendChild(h('div', { class: 'hint' }, 'القائمة مشتركة بين كل الأجهزة · كل من معه اللينك يسجّل ويعدّل · الأساسيات للمسؤول والمشرف'));
   }
 
   /* كل الأسماء المحفوظة: قايمة بسيطة تتحط جوه فورم التسجيل نفسه */
@@ -1274,9 +1279,9 @@
     list.forEach(function (e) {
       if (e.date !== cur) { cur = e.date; app.appendChild(h('div', { class: 'dayh' }, dayName(cur) + ' ' + dmy(cur))); }
       var room = roomOf(e.room);
-      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { if (canEdit()) entryForm(room, e); } },
+      app.appendChild(h('div', { class: 'entry dn', style: 'border-inline-start:6px solid ' + ST[st].c, role: 'button', tabindex: 0, onclick: function () { entryForm(room, e); } },
         e.time ? h('span', { class: 'tm' }, e.time) : null,
-        h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e)), canEdit() ? delIcon(e) : null));
+        h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, [room.name, e.dr ? 'د. ' + drName(e) : ''].filter(Boolean).join(' · ')), whyEl(e)), delIcon(e)));
     });
   }
   function cancelledPage() { statusListPage('cancelled', 'الملغية', 'كل العمليات الملغية', 'لا توجد عمليات ملغية'); }
@@ -1366,7 +1371,7 @@
         e.time ? h('span', { class: 'tm' }, e.time) : null,
         h('span', { class: 'tx' }, h('b', null, opDisp(e)), h('span', null, sub), whyEl(e)),
         k !== 'booked' ? h('span', { class: 'rs', style: 'background:' + ST[k].bg + ';color:' + ST[k].c }, PL[k]) : null,
-        canEdit() ? h('div', { class: 'sts four' }, ['done', 'cancelled', 'postponed'].map(function (s2) {
+        canOperate() ? h('div', { class: 'sts four' }, ['done', 'cancelled', 'postponed'].map(function (s2) {
           var on = s2 === k;
           return h('button', { class: 'stb' + (on ? ' on' : ''), style: on ? 'background:' + ST[s2].c + ';border-color:' + ST[s2].c + ';color:#fff' : 'color:' + ST[s2].c, onclick: setS(s2) }, svg(SI[s2], 17), ST[s2].l);
         }).concat([h('button', { class: 'stb delb', onclick: function (ev) { ev.stopPropagation(); delEntry(e); } }, svg('trash', 17), 'حذف')])) : null));
@@ -1392,7 +1397,7 @@
     function tomorrow() { var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function drawBar() {
       bar.innerHTML = '';
-      if (!canEdit()) return;
+      if (!canOperate()) return;
       var n = nsel();
       bar.appendChild(h('button', { class: 'chip', onclick: function () { if (n === list.length) pSel = {}; else list.forEach(function (e) { pSel[e.id] = 1; }); draw(); } }, n === list.length ? 'إلغاء التحديد' : 'تحديد الكل'));
       bar.appendChild(h('button', { class: 'btn', disabled: n ? null : 'disabled', style: n ? '' : 'opacity:.45', onclick: function () { if (nsel()) move(tomorrow()); } }, svg('cal', 20), n ? 'نقل ' + n + ' للغد' : 'اختار العمليات'));
@@ -1473,7 +1478,7 @@
       box.appendChild(stl);
       if (e.why && (k === 'cancelled' || k === 'postponed')) row('السبب', e.why);
       sh.appendChild(box);
-      if (canEdit()) {
+      if (canOperate()) {
         var stRow = h('div', { class: 'stchips' });
         ['done', 'cancelled', 'postponed'].forEach(function (s2) {
           var on = s2 === k;

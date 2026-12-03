@@ -102,11 +102,11 @@
     return db.collection('or_entries').doc(String(e.id)).set(withFrom(e)).catch(function () {});
   }
   function updateEntry(e) {
-    if (!db || !(admin || manager)) return Promise.resolve();
+    if (!db) return Promise.resolve();
     return db.collection('or_entries').doc(String(e.id)).set(withFrom(e)).catch(function () {});
   }
   function deleteEntry(id) {
-    if (!db || !(admin || manager)) return Promise.resolve();
+    if (!db) return Promise.resolve();
     return db.collection('or_entries').doc(String(id)).delete().catch(function () {});
   }
   function setRoom(r) {
